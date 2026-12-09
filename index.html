@@ -236,6 +236,9 @@
   [data-cat="enemy"] { --card-color: #b91c1c; --card-bg: #fef2f2; }
   [data-cat="nature"] { --card-color: #15803d; --card-bg: #dcfce7; }
   [data-cat="mineral"] { --card-color: #475569; --card-bg: #e2e8f0; }
+  /* 열매 덤불은 나무와 헷갈리지 않게 베리/자주빛 전용 팔레트 */
+  [data-type="bush"] { --card-color: #9d174d; --card-bg: #fce7f3; }
+  [data-type="bush"] .card-header { color: #fff; }
   .card-header {
     border-radius: 10px 10px 0 0;
     padding: 5px 7px;
@@ -254,7 +257,15 @@
     justify-content: center;
     padding: 4px 6px 6px;
   }
-  .card-icon { font-size: 38px; line-height: 1; margin: 2px 0; text-align: center; }
+  .card-icon { font-size: 38px; line-height: 1; margin: 2px 0; display: flex; align-items: center; justify-content: center; }
+  .card-icon svg.art { width: 52px; height: 52px; display: block; }
+  .dex-icon svg.art { width: 46px; height: 46px; display: block; }
+  .dhead-icon svg.art { width: 36px; height: 36px; display: block; }
+  .insp-art { display: inline-flex; vertical-align: middle; margin-right: 2px; }
+  .insp-art svg.art { width: 22px; height: 22px; display: block; }
+  /* 카드 보유 한도 배지 */
+  .stat-pill.cap-over { color: #fecaca; border-color: #ef4444; background: rgba(239, 68, 68, 0.2); animation: capPulse 1.4s ease-in-out infinite; }
+  @keyframes capPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.0); } 50% { box-shadow: 0 0 0 3px rgba(239,68,68,.28); } }
   .card-footer { font-size: 10px; font-weight: 700; color: #4b5563; display: flex; justify-content: space-between; }
   .progress-wrap { height: 6px; background: rgba(0,0,0,.16); border-radius: 99px; overflow: hidden; margin-top: 4px; opacity: 0; transition: opacity .14s ease; }
   .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d97706); border-radius: 99px; transition: width .09s linear; will-change: width; }
@@ -344,6 +355,7 @@
     border-radius: 16px;
     font-size: 12px;
     font-weight: 700;
+    white-space: pre-line;
     z-index: 200;
     opacity: 0;
     pointer-events: none;
@@ -462,6 +474,7 @@
     <div class="stat-pill" style="color:var(--gold)">🪙 <span id="gold-val">15</span></div>
     <div class="stat-pill" style="color:var(--food)">🍖 <span id="food-val">0</span> / <span id="food-need">2</span></div>
     <div class="stat-pill">📖 <span id="dex-count">0/0</span></div>
+    <div class="stat-pill" id="cap-pill" onclick="showCardCapInfo()" role="button" aria-label="카드 보유 한도">🃏 <span id="cap-val">0/20</span></div>
     <div class="stat-pill buff-pill" id="buff-pill"></div>
   </div>
   <div class="hud-group">
@@ -567,6 +580,9 @@ const CAT_LABEL = {
 };
 
 const DAY_DURATION = 90;
+/* 보드 카드 보유 한도: 기본 20장 + 자원 창고 1개당 +10장 */
+const BASE_CARD_CAP = 20;
+const CARD_CAP_PER_DEPOT = 10;
 const BOARD_CENTER_X = 1300;
 const BOARD_CENTER_Y = 900;
 const BOARD_W = 2600;
@@ -620,7 +636,7 @@ const CARD_ROLE = {
   cursed_compass: '유령 선장 소환 2단계 유물. 구운 고기 2 + 나무 창 1 + 일꾼 1을 조합해 만듭니다. 유령 등대 위에 올리면 유령 선장이 강림합니다.',
   campfire: '불꽃을 유지하는 시설. 요리·제련 조합의 필수 건물입니다.',
   hut: '개척자의 거처. 빵과 조합하면 일꾼을 다시 불러옵니다.',
-  depot: '자원 창고. 주변에 흩어진 자원을 옆으로 자동 정리합니다.',
+  depot: '자원 창고. 주변에 흩어진 자원을 옆으로 자동 정리하고, 카드 보유 한도 +10을 늘려 줍니다.',
   farm: '재배 시설. 일꾼과 조합하면 열매 2개를 생산합니다.',
   watchtower: '원거리 방어 시설. 사거리 280 안의 적을 1.4초마다 자동 저격합니다.',
   smithy: '대장간. 아군 전체의 공격력을 올리고 무기 제작을 빠르게 합니다.',
@@ -666,11 +682,338 @@ const BUILDING_EFFECT = {
   smithy: '보드에 1개만 있어도 모든 아군 유닛 공격력 +2, 무기(나무 창·사냥활·철검) 제작 시간 30% 단축.',
   dragon_altar: '고대 화룡 소환 1단계. 용의 인장을 제단 위에 겹치면 4초 뒤에 고대 화룡이 강림합니다. 제단은 소모되지 않아 다시 소환할 수 있습니다.',
   abyss_lighthouse: '유령 선장 소환 1단계. 저주받은 나침반을 등대 위에 겹치면 4초 뒤에 유령 선장이 강림합니다. 등대는 소모되지 않습니다.',
-  depot: '주변 260px 안의 떨어진 자원(통나무·돌·철광석·철괴)을 창고 옆으로 자동으로 모아 정리합니다. 드래그 중이거나 조합 중인 스택은 건드리지 않습니다. (👑 패스 활성화 시 거리 제한 없이 모든 자원·식량을 0.5초마다 흡수)',
+  depot: '보드에 있는 동안 카드 보유 한도 +10 (기본 20장). 주변 260px 안의 떨어진 자원(통나무·돌·철광석·철괴)을 창고 옆으로 자동으로 모아 정리합니다. 드래그 중이거나 조합 중인 스택은 건드리지 않습니다. (👑 패스 활성화 시 거리 제한 없이 모든 자원·식량을 0.5초마다 흡수)',
   sawmill: '판자 2 + 돌 2 + 일꾼으로 건설. 6초마다 통나무 1개를 자동 생산합니다 (카드 아래 진행 게이지).',
   quarry: '벽돌 2 + 통나무 2 + 일꾼으로 건설. 7초마다 돌 1개를 생산하고 20% 확률로 철광석이 나옵니다.',
   market: '판자 2 + 벽돌 1 + 일꾼으로 건설. 보드에 시장이 있으면 모든 카드 판매가 2배. 시장 카드 위에 다른 카드를 놓으면 즉시 2배 가격으로 판매됩니다.'
 };
+
+/* ── 카드 아트(인라인 SVG) ──────────────────────
+   카드·도감·인스펙터에서 공통으로 쓰는 64×64 뷰박스 일러스트.
+   이모지 폰트에 기대지 않도록 직업·특징이 드러나는 도형으로 그린다. */
+const CARD_ART = {
+  worker: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <rect x="24.2" y="47" width="6.6" height="11.4" rx="3.3" fill="#2f4d73"/>
+    <rect x="33.2" y="47" width="6.6" height="11.4" rx="3.3" fill="#2f4d73"/>
+    <rect x="22.2" y="55.2" width="9.4" height="5" rx="2.4" fill="#6d4a2e"/>
+    <rect x="32.4" y="55.2" width="9.4" height="5" rx="2.4" fill="#6d4a2e"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#f7f1e3"/>
+    <rect x="18.4" y="40" width="5.4" height="10.4" rx="2.7" fill="#f7f1e3"/>
+    <rect x="40.2" y="40" width="5.4" height="10.4" rx="2.7" fill="#f7f1e3"/>
+    <path d="M22.8 47.2h18.4v3.6c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#3f6ea8"/>
+    <rect x="24.7" y="34.8" width="3.5" height="12.6" rx="1.75" fill="#3f6ea8"/>
+    <rect x="35.8" y="34.8" width="3.5" height="12.6" rx="1.75" fill="#3f6ea8"/>
+    <rect x="28.6" y="47.6" width="6.8" height="6" rx="1.6" fill="#35608f"/>
+    <circle cx="26.5" cy="47.6" r="1.2" fill="#f2c14e"/>
+    <circle cx="37.5" cy="47.6" r="1.2" fill="#f2c14e"/>
+    <circle cx="21.1" cy="50.4" r="2.9" fill="#f6c9a0"/>
+    <circle cx="42.9" cy="50.4" r="2.9" fill="#f6c9a0"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <circle cx="21.5" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <circle cx="42.5" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <ellipse cx="32" cy="17.8" rx="15.2" ry="4.2" fill="#e0ae56"/>
+    <path d="M22.4 17.8c0-5.6 4.4-9.2 9.6-9.2s9.6 3.6 9.6 9.2z" fill="#f0c672"/>
+    <rect x="23" y="14" width="18" height="2.8" rx="1.4" fill="#b07c3f"/>
+    <circle cx="28.1" cy="27.8" r="1.6" fill="#33261a"/>
+    <circle cx="35.9" cy="27.8" r="1.6" fill="#33261a"/>
+    <path d="M28.9 30.9q3.1 2.6 6.2 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+    <ellipse cx="24.6" cy="30.6" rx="2.1" ry="1.3" fill="#f0958a" opacity=".5"/>
+    <ellipse cx="39.4" cy="30.6" rx="2.1" ry="1.3" fill="#f0958a" opacity=".5"/>
+  </svg>`,
+
+  lumberjack: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <rect x="24.4" y="47" width="6.4" height="11" rx="3.2" fill="#43434d"/>
+    <rect x="33.2" y="47" width="6.4" height="11" rx="3.2" fill="#43434d"/>
+    <rect x="22.4" y="55.2" width="9.2" height="5" rx="2.4" fill="#5c3b23"/>
+    <rect x="32.4" y="55.2" width="9.2" height="5" rx="2.4" fill="#5c3b23"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#c8443a"/>
+    <rect x="27.1" y="34.2" width="2.2" height="15.8" fill="#a3312a" opacity=".9"/>
+    <rect x="34.7" y="34.2" width="2.2" height="15.8" fill="#a3312a" opacity=".9"/>
+    <rect x="23.4" y="40.8" width="17.2" height="2.1" fill="#f0e6d8" opacity=".38"/>
+    <rect x="23.4" y="46.4" width="17.2" height="2.1" fill="#f0e6d8" opacity=".38"/>
+    <rect x="17.5" y="39.6" width="5.8" height="12.4" rx="2.9" fill="#c8443a"/>
+    <rect x="39.6" y="38.2" width="5.8" height="13.6" rx="2.9" fill="#c8443a" transform="rotate(-22 42 40)"/>
+    <circle cx="20.4" cy="51.4" r="3" fill="#f6c9a0"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <circle cx="21.6" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <circle cx="42.4" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <path d="M32 38.8c-6.4 0-9.9-4.6-9.9-10.4 3 3.2 6.3 3.8 9.9 3.8s6.9-.6 9.9-3.8c0 5.8-3.5 10.4-9.9 10.4z" fill="#8a5a34"/>
+    <ellipse cx="32" cy="30.2" rx="5" ry="1.9" fill="#6f4526"/>
+    <path d="M21.6 20.6c0-5.8 4.6-9.8 10.4-9.8s10.4 4 10.4 9.8z" fill="#2f5d50"/>
+    <rect x="21.2" y="18.4" width="21.6" height="3.8" rx="1.9" fill="#264b41"/>
+    <circle cx="32" cy="9.4" r="2.3" fill="#ecdfc4"/>
+    <circle cx="28.1" cy="24.8" r="1.6" fill="#33261a"/>
+    <circle cx="35.9" cy="24.8" r="1.6" fill="#33261a"/>
+    <g transform="translate(47.4 22) rotate(4)">
+      <rect x="-2.1" y="-3" width="4.2" height="37" rx="2.1" fill="#8b5a2b"/>
+      <rect x="-2.1" y="-3" width="4.2" height="4.4" rx="2" fill="#6f4526"/>
+      <path d="M-3.4 4.4c-1.7 0-2.7 1-2.7 2.4v4c0 1.4 1 2.4 2.7 2.4H-1V4.4z" fill="#9aa7b6"/>
+      <path d="M-1.2 3.4h3.2l8.4-2.4v12.4l-8.4-2.4h-3.2z" fill="#b9c4d0"/>
+      <path d="M10.4 1c1.1 3.4 1.1 10 0 13.4" fill="none" stroke="#e8eff5" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <circle cx="50.2" cy="49.8" r="3.2" fill="#f6c9a0"/>
+  </svg>`,
+
+  miner: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <rect x="24.2" y="47" width="6.6" height="11.4" rx="3.3" fill="#4b5866"/>
+    <rect x="33.2" y="47" width="6.6" height="11.4" rx="3.3" fill="#4b5866"/>
+    <rect x="22.2" y="55.2" width="9.4" height="5" rx="2.4" fill="#3b3b44"/>
+    <rect x="32.4" y="55.2" width="9.4" height="5" rx="2.4" fill="#3b3b44"/>
+    <g transform="translate(47 23) rotate(10)">
+      <rect x="-1.6" y="0" width="3.2" height="29" rx="1.6" fill="#9c6b40"/>
+      <path d="M-10.4 7.4c2.8-5.4 7-8.4 10.4-8.4s7.6 3 10.4 8.4c-3.2-2.8-6.7-4.2-10.4-4.2S-7.2 4.6-10.4 7.4z" fill="#c7d1dd"/>
+      <path d="M-8.6 6.6c2.4-3 5.2-4.8 8.6-4.8" fill="none" stroke="#9fadbd" stroke-width="1.1" stroke-linecap="round"/>
+    </g>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#5d6c7d"/>
+    <rect x="23.6" y="42.6" width="16.8" height="2.6" fill="#dbe3ea" opacity=".85"/>
+    <rect x="23.6" y="47.4" width="16.8" height="2.6" fill="#dbe3ea" opacity=".85"/>
+    <rect x="31.2" y="34.6" width="1.7" height="17.4" fill="#46525f"/>
+    <rect x="17.4" y="39.4" width="5.8" height="12.8" rx="2.9" fill="#5d6c7d"/>
+    <rect x="39.2" y="38.4" width="5.8" height="13" rx="2.9" fill="#5d6c7d" transform="rotate(-20 42 41)"/>
+    <circle cx="20.3" cy="51.4" r="3" fill="#f6c9a0"/>
+    <circle cx="49.4" cy="50.2" r="3.1" fill="#f6c9a0"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <circle cx="21.6" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <circle cx="42.4" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <ellipse cx="32" cy="18.6" rx="15.6" ry="4" fill="#d9a303"/>
+    <path d="M21.8 18.6c0-5.4 4.6-8.8 10.2-8.8s10.2 3.4 10.2 8.8z" fill="#f2b705"/>
+    <circle cx="32" cy="14.4" r="3.4" fill="#fffbe0"/>
+    <circle cx="32" cy="14.4" r="2.2" fill="#ffe066"/>
+    <circle cx="28.1" cy="28.4" r="1.6" fill="#33261a"/>
+    <circle cx="35.9" cy="28.4" r="1.6" fill="#33261a"/>
+    <path d="M29 31.4q3 2.4 6 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+    <ellipse cx="25.6" cy="31.4" rx="2" ry="1.3" fill="#8b7a63" opacity=".45"/>
+  </svg>`,
+
+  explorer: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <rect x="24.4" y="47.6" width="6.4" height="10.8" rx="3.2" fill="#7d6a4e"/>
+    <rect x="33.2" y="47.6" width="6.4" height="10.8" rx="3.2" fill="#7d6a4e"/>
+    <rect x="22.6" y="55.4" width="9" height="4.8" rx="2.4" fill="#4f4231"/>
+    <rect x="32.6" y="55.4" width="9" height="4.8" rx="2.4" fill="#4f4231"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#d8c298"/>
+    <path d="M22.8 50.4h18.4v3.4c0 1.6-4 3-9.2 3s-9.2-1.4-9.2-3z" fill="#7d6a4e"/>
+    <rect x="22.8" y="46.6" width="18.4" height="3.4" fill="#8a6f45"/>
+    <rect x="31.2" y="46.6" width="3.2" height="3.4" fill="#e8c66a"/>
+    <path d="M38.2 37.2l3.2 8.6-3 1.2-2.2-8z" fill="#c2492f"/>
+    <rect x="17.4" y="39.4" width="5.8" height="12.6" rx="2.9" fill="#d8c298"/>
+    <rect x="40.8" y="39.4" width="5.8" height="12.6" rx="2.9" fill="#d8c298"/>
+    <circle cx="43.7" cy="51.2" r="3" fill="#f6c9a0"/>
+    <path d="M21.4 35.6c0-1.8 4.4-2.8 9.6-2.8s9.6 1 9.6 2.8v3.4c0 1.8-4.4 2.8-9.6 2.8s-9.6-1-9.6-2.8z" fill="#d4573f"/>
+    <path d="M21.4 35.6c0-1.8 4.4-2.8 9.6-2.8s9.6 1 9.6 2.8v1.2c0-1.6-4.4-2.4-9.6-2.4s-9.6.8-9.6 2.4z" fill="#e8705f"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <circle cx="21.6" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <circle cx="42.4" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <ellipse cx="32" cy="17.8" rx="17" ry="4.6" fill="#c2a068"/>
+    <path d="M22.8 17.8c0-5 4.2-8 9.2-8s9.2 3 9.2 8z" fill="#d3b47c"/>
+    <rect x="23" y="14.8" width="18" height="2.8" rx="1.4" fill="#8a6f45"/>
+    <circle cx="28.1" cy="27.8" r="1.6" fill="#33261a"/>
+    <circle cx="35.9" cy="27.8" r="1.6" fill="#33261a"/>
+    <path d="M28.9 30.9q3.1 2.4 6.2 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="19.8" cy="47.2" r="5.2" fill="#e0b056"/>
+    <circle cx="19.8" cy="47.2" r="4" fill="#fdf6e6"/>
+    <path d="M19.8 47.2l2.4-1.4-1 3.6z" fill="#d4573f"/>
+    <path d="M19.8 47.2l-1.6 1.6 1-2.4z" fill="#8d9aa8"/>
+    <circle cx="20.6" cy="51.6" r="2.9" fill="#f6c9a0"/>
+  </svg>`,
+
+  spearman: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <g>
+      <rect x="46" y="13.4" width="2.6" height="43" rx="1.3" fill="#a9744a"/>
+      <path d="M47.3 4.6l3.4 7.4-3.4 2.2-3.4-2.2z" fill="#cfd8e3"/>
+      <path d="M47.3 6.4l2 4.4-2 1.2z" fill="#eef3f8"/>
+      <rect x="44.8" y="14.2" width="5.2" height="2.2" rx="1.1" fill="#6f4526"/>
+    </g>
+    <rect x="24.4" y="47" width="6.4" height="11" rx="3.2" fill="#4a4a54"/>
+    <rect x="33.2" y="47" width="6.4" height="11" rx="3.2" fill="#4a4a54"/>
+    <rect x="22.6" y="55.2" width="9.2" height="5" rx="2.4" fill="#6b4a2f"/>
+    <rect x="32.4" y="55.2" width="9.2" height="5" rx="2.4" fill="#6b4a2f"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#3f5f8f"/>
+    <path d="M27.8 33.6l4.2 5.6 4.2-5.6c-1.2 2.8-2.6 4.2-4.2 4.2s-3-1.4-4.2-4.2z" fill="#31507a"/>
+    <rect x="22.8" y="45.4" width="18.4" height="3" fill="#6b4a2f"/>
+    <rect x="30.4" y="45.4" width="3.2" height="3" fill="#e0b056"/>
+    <rect x="17.4" y="39.6" width="5.8" height="12.6" rx="2.9" fill="#3f5f8f"/>
+    <rect x="39.6" y="38.6" width="5.8" height="13" rx="2.9" fill="#3f5f8f" transform="rotate(-16 42 40)"/>
+    <circle cx="20.3" cy="51.4" r="3" fill="#f6c9a0"/>
+    <circle cx="46.4" cy="49.6" r="3.1" fill="#f6c9a0"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <circle cx="21.6" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <circle cx="42.4" cy="27.2" r="2.2" fill="#f6c9a0"/>
+    <path d="M21.9 19.8c0-5.8 4.5-9.6 10.1-9.6s10.1 3.8 10.1 9.6z" fill="#c7d1dd"/>
+    <path d="M21.4 17.4c1.6-1 5.6-1.6 10.6-1.6s9 .6 10.6 1.6z" fill="#a6b3c2"/>
+    <rect x="21.9" y="18.2" width="20.2" height="2.4" rx="1.2" fill="#98a6b5"/>
+    <circle cx="28.1" cy="27.6" r="1.6" fill="#33261a"/>
+    <circle cx="35.9" cy="27.6" r="1.6" fill="#33261a"/>
+    <path d="M29 30.8q3 2.2 6 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+  </svg>`,
+
+  archer: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <g transform="rotate(14 46 38)">
+      <rect x="42.6" y="30" width="6.6" height="18" rx="2.8" fill="#8b5a2b"/>
+      <path d="M44 30.6V24M45.9 30V22.6M47.8 30.6V24" stroke="#e0d6c2" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M43.2 23.4l.9 1.4.9-1.4zM45.1 22l.9 1.4.9-1.4zM47 23.4l.9 1.4.9-1.4z" fill="#c8443a"/>
+    </g>
+    <rect x="24.4" y="47.6" width="6.4" height="10.8" rx="3.2" fill="#3c5a3f"/>
+    <rect x="33.2" y="47.6" width="6.4" height="10.8" rx="3.2" fill="#3c5a3f"/>
+    <rect x="22.6" y="55.4" width="9" height="4.8" rx="2.4" fill="#5c3b23"/>
+    <rect x="32.6" y="55.4" width="9" height="4.8" rx="2.4" fill="#5c3b23"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#3f7f55"/>
+    <rect x="22.8" y="45.6" width="18.4" height="3" rx="1.5" fill="#6b4a2f"/>
+    <rect x="30.4" y="45.6" width="3.4" height="3" fill="#d9b26a"/>
+    <rect x="17.4" y="39.6" width="5.8" height="12.6" rx="2.9" fill="#3f7f55"/>
+    <rect x="40.8" y="39.6" width="5.8" height="12.6" rx="2.9" fill="#3f7f55"/>
+    <circle cx="43.7" cy="51.4" r="3" fill="#f6c9a0"/>
+    <path d="M20.6 24.6c-6 6.6-6 20.2 0 26.8" stroke="#8b5a2b" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+    <path d="M20.6 24.6v26.8" stroke="#efe9dc" stroke-width="1.1"/>
+    <rect x="18.6" y="36.4" width="4.2" height="4" rx="1.6" fill="#6b4a2f"/>
+    <path d="M21 38.4h13.4" stroke="#c9a06a" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M34.8 38.4l-3.4-1.8v3.6z" fill="#cfd8e3"/>
+    <circle cx="20.4" cy="38.4" r="2.9" fill="#f6c9a0"/>
+    <circle cx="32" cy="25.8" r="10.8" fill="#f6c9a0"/>
+    <path d="M32 10.6c7.6 0 12 5.4 12 11.8 0 4.6-2.7 8-6.4 9.6H26.4C22.7 30.4 20 27 20 22.4 20 16 24.4 10.6 32 10.6z" fill="#2f7d4f"/>
+    <ellipse cx="32" cy="27.4" rx="7.8" ry="8" fill="#f6c9a0"/>
+    <path d="M24.4 22.6c1.8-2 4.4-3 7.2-3 3.2 0 6 1.2 7.8 3.4-2.2-.6-4.6-1-7.6-1-2.8 0-5.2.2-7.4 1.4z" fill="#5c3b23" opacity=".85"/>
+    <path d="M36.6 12.4c2.6-1.4 5.4-1.4 7.6.2-2 1.6-4.4 2.2-6.8 1.8z" fill="#f2c14e"/>
+    <circle cx="28.6" cy="27.6" r="1.6" fill="#33261a"/>
+    <circle cx="35.4" cy="27.6" r="1.6" fill="#33261a"/>
+    <path d="M29.4 30.8q2.6 2.2 5.2 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+  </svg>`,
+
+  knight: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <rect x="24.4" y="47" width="6.4" height="11" rx="3.2" fill="#5a6674"/>
+    <rect x="33.2" y="47" width="6.4" height="11" rx="3.2" fill="#5a6674"/>
+    <rect x="22.6" y="55.2" width="9.2" height="5" rx="2.4" fill="#3b3b44"/>
+    <rect x="32.4" y="55.2" width="9.2" height="5" rx="2.4" fill="#3b3b44"/>
+    <path d="M22.8 40c0-4.6 4.1-7.4 9.2-7.4s9.2 2.8 9.2 7.4v10.4c0 3.2-4 5-9.2 5s-9.2-1.8-9.2-5z" fill="#b9c4d0"/>
+    <path d="M28.4 34.6h7.2v13.6l-3.6 3.4-3.6-3.4z" fill="#2f5f9e"/>
+    <circle cx="22.6" cy="37.8" r="4.8" fill="#a6b3c2"/>
+    <circle cx="41.4" cy="37.8" r="4.8" fill="#a6b3c2"/>
+    <rect x="22.8" y="46.4" width="18.4" height="3" fill="#6b4a2f"/>
+    <rect x="29.6" y="46.4" width="3.6" height="3" fill="#e0b056"/>
+    <path d="M12.8 39.2h15.4v9c0 5.4-7.7 8.6-7.7 8.6s-7.7-3.2-7.7-8.6z" fill="#2563eb"/>
+    <path d="M12.8 39.2h15.4v9c0 5.4-7.7 8.6-7.7 8.6s-7.7-3.2-7.7-8.6z" fill="none" stroke="#e0b056" stroke-width="2"/>
+    <path d="M20.5 44l1.6 3.2h3.4l-2.7 2.1 1 3.4-3.3-2-3.3 2 1-3.4-2.7-2.1h3.4z" fill="#f7e9c4"/>
+    <g transform="translate(49.4 46)">
+      <path d="M-2.3 -26.4l2.3-4.8 2.3 4.8v22h-4.6z" fill="#e6edf4"/>
+      <path d="M0.7 -26.4v22.2" stroke="#b6c2cf" stroke-width="1.1"/>
+      <rect x="-5.4" y="-4.2" width="10.8" height="2.6" rx="1.3" fill="#e0b056"/>
+      <rect x="-1.8" y="-1.6" width="3.6" height="5.2" rx="1.8" fill="#6b4a2f"/>
+      <circle cx="0" cy="4.8" r="1.8" fill="#e0b056"/>
+    </g>
+    <circle cx="49.4" cy="45.6" r="3.2" fill="#f6c9a0"/>
+    <path d="M21.8 29.4c0-9 4.5-14.4 10.2-14.4s10.2 5.4 10.2 14.4c0 2.8-1 4.8-2.8 6H24.6c-1.8-1.2-2.8-3.2-2.8-6z" fill="#c7d1dd"/>
+    <path d="M24.6 22.4c1.4-4.4 4.2-7 7.4-7s6 2.6 7.4 7z" fill="#d5dee7"/>
+    <path d="M25.2 25.4h13.6" stroke="#2b3442" stroke-width="3" stroke-linecap="round"/>
+    <rect x="30.6" y="25" width="2.4" height="9.4" rx="1.2" fill="#9dabba"/>
+    <path d="M30.6 14.6c4.8-2.2 9 .4 10.2 4.2-2.6-1.6-5.6-1.8-8.4-.6z" fill="#d1483c"/>
+    <path d="M30.6 14.6c3-1.4 5.6-.6 7.4 1.6-2-1-4.2-1-6.2 0z" fill="#e8705f"/>
+  </svg>`,
+
+  baby: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <path d="M19.6 45.4c0-7.4 5.6-13.4 12.4-13.4s12.4 6 12.4 13.4c0 6-5.6 10.2-12.4 10.2s-12.4-4.2-12.4-10.2z" fill="#cfe3f7"/>
+    <path d="M21 40.4c2.4 3.6 5.6 5.2 11 5.2s8.6-1.6 11-5.2" fill="none" stroke="#b6d2ea" stroke-width="1.6"/>
+    <path d="M23.4 50.6c2.6 2.4 5.4 3.4 8.6 3.4s6-1 8.6-3.4" fill="none" stroke="#b6d2ea" stroke-width="1.6"/>
+    <ellipse cx="32" cy="46.4" rx="8.4" ry="6.6" fill="#eaf4fd"/>
+    <circle cx="20.6" cy="44.4" r="3.4" fill="#f6c9a0"/>
+    <circle cx="43.4" cy="44.4" r="3.4" fill="#f6c9a0"/>
+    <circle cx="32" cy="27.4" r="11.4" fill="#f6c9a0"/>
+    <circle cx="20.9" cy="28.6" r="2.3" fill="#f6c9a0"/>
+    <circle cx="43.1" cy="28.6" r="2.3" fill="#f6c9a0"/>
+    <path d="M20.8 26.2c0-6.8 5-11.6 11.2-11.6s11.2 4.8 11.2 11.6c-2.2-2.8-4.4-3.6-6.6-3.6h-9.2c-2.2 0-4.4.8-6.6 3.6z" fill="#9fe3c9"/>
+    <circle cx="32" cy="12.8" r="2.6" fill="#8bd6bb"/>
+    <path d="M26.8 21c1.6-1.6 3.6-2.2 5.6-1.8" fill="none" stroke="#7fc9ae" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M26.4 28.6q1.9-1.9 3.8 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M33.8 28.6q1.9-1.9 3.8 0" fill="none" stroke="#33261a" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M30.4 32.6q1.6 1.4 3.2 0" fill="none" stroke="#33261a" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="25.4" cy="31.6" rx="2.4" ry="1.5" fill="#f0958a" opacity=".5"/>
+    <ellipse cx="38.6" cy="31.6" rx="2.4" ry="1.5" fill="#f0958a" opacity=".5"/>
+  </svg>`,
+
+  dog: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="59.4" rx="13.4" ry="2.6" fill="#1f2937" opacity=".13"/>
+    <path d="M42.6 46.6c3.6-1 6.4-3.6 6.6-7" stroke="#a9744a" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="32" cy="48" rx="11.4" ry="9.6" fill="#c08a52"/>
+    <ellipse cx="32" cy="47.4" rx="6.8" ry="7.4" fill="#e0b079"/>
+    <rect x="27.2" y="48.4" width="4.6" height="10.4" rx="2.3" fill="#d19a5f"/>
+    <rect x="32.6" y="48.4" width="4.6" height="10.4" rx="2.3" fill="#d19a5f"/>
+    <ellipse cx="29.5" cy="58.4" rx="2.9" ry="1.8" fill="#f0dcbe"/>
+    <ellipse cx="34.9" cy="58.4" rx="2.9" ry="1.8" fill="#f0dcbe"/>
+    <circle cx="32" cy="26" r="11.4" fill="#c08a52"/>
+    <ellipse cx="20.8" cy="24.6" rx="3.9" ry="6.6" fill="#96602f" transform="rotate(-12 20.8 24.6)"/>
+    <ellipse cx="43.2" cy="24.6" rx="3.9" ry="6.6" fill="#96602f" transform="rotate(12 43.2 24.6)"/>
+    <ellipse cx="32" cy="31.6" rx="6.8" ry="5.2" fill="#f2e0c4"/>
+    <ellipse cx="32" cy="28.8" rx="2.7" ry="2.1" fill="#3b2a1c"/>
+    <path d="M32 30.8v2.6" stroke="#3b2a1c" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M29.6 33.6q2.4 2 4.8 0" fill="none" stroke="#3b2a1c" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M32 35.4c1.4 0 2.4.8 2.4 2s-1 2.2-2.4 2.2-2.4-1-2.4-2.2.9-2 2.4-2z" fill="#e2726a"/>
+    <circle cx="27.4" cy="24.4" r="1.7" fill="#33261a"/>
+    <circle cx="36.6" cy="24.4" r="1.7" fill="#33261a"/>
+    <circle cx="26.7" cy="23.7" r=".6" fill="#fff"/>
+    <circle cx="35.9" cy="23.7" r=".6" fill="#fff"/>
+    <path d="M22.4 35.6h19.2v3.6H22.4z" fill="#d1483c"/>
+    <path d="M22.4 35.6h19.2v1.4H22.4z" fill="#e8705f"/>
+    <circle cx="41.4" cy="37.4" r="2.6" fill="#c8422f"/>
+    <path d="M41.8 38.6l2.6 6.4-3.2.8-1.6-6z" fill="#d1483c"/>
+  </svg>`,
+
+  bush: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="55.6" rx="15.4" ry="3.2" fill="#1f2937" opacity=".12"/>
+    <ellipse cx="32" cy="49.6" rx="13.6" ry="4.6" fill="#35683a"/>
+    <circle cx="21.8" cy="41.4" r="9.6" fill="#4c8c46"/>
+    <circle cx="42.2" cy="41.4" r="9.6" fill="#4c8c46"/>
+    <circle cx="32" cy="33.4" r="10.8" fill="#579a4c"/>
+    <circle cx="32" cy="42.4" r="11.8" fill="#63a854"/>
+    <path d="M26.8 32.4q2-4.6 6-5.2" fill="none" stroke="#8fc67a" stroke-width="2" stroke-linecap="round"/>
+    <path d="M36.8 36.8q3-1.6 4.6-4.6" fill="none" stroke="#8fc67a" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="25" cy="39.2" r="3.7" fill="#9d174d"/>
+    <circle cx="38.2" cy="37.2" r="3.7" fill="#9d174d"/>
+    <circle cx="31.2" cy="46.6" r="3.9" fill="#be185d"/>
+    <circle cx="41.8" cy="45" r="3.4" fill="#9d174d"/>
+    <circle cx="23.8" cy="37.9" r="1.3" fill="#fbcfe8"/>
+    <circle cx="37" cy="35.9" r="1.3" fill="#fbcfe8"/>
+    <circle cx="30" cy="45.2" r="1.4" fill="#fbcfe8"/>
+    <circle cx="40.9" cy="43.8" r="1.2" fill="#fbcfe8"/>
+  </svg>`,
+
+  iron_vein: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="54.6" rx="16.4" ry="3.4" fill="#1f2937" opacity=".13"/>
+    <path d="M14.8 47.4l3.6-15.2 9-6.6 14.4.4 8.4 8.2 1.2 13.2-6.2 6.6H20.8z" fill="#414b58"/>
+    <path d="M18.4 32.2l9-6.6 14.4.4-6.4 7.4-9.6 2.2z" fill="#5b6675"/>
+    <path d="M28.8 33.4l6.6-7.2 8.4 8.2 1.2 13.2-6.2 6.6-4.6-11.4z" fill="#4b5664"/>
+    <path d="M24.4 36.8l3.6 2.6-3.6 3-3.4-3z" fill="#cbd5e1"/>
+    <path d="M24.4 36.8l3.6 2.6-3.6 1.4z" fill="#eef4fb"/>
+    <path d="M38.4 34.2l2.6 2.2-2.6 2.4-2.4-2.4z" fill="#b6c2cf"/>
+    <path d="M33.6 44.4l3.8 2.8-3.8 3.2-3.4-3.2z" fill="#cfd9e4"/>
+    <path d="M33.6 44.4l3.8 2.8-3.8 1.4z" fill="#f2f7fc"/>
+    <path d="M21.4 43.4l1.8 1.4-1.8 1.6-1.6-1.6z" fill="#9fadbd"/>
+    <path d="M42.6 41.6v4.4M40.4 43.8h4.4" stroke="#e8eff7" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M20.4 35.4v3.4M18.7 37.1h3.4" stroke="#e8eff7" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M29.4 48.4v3M27.9 49.9h3" stroke="#e8eff7" stroke-width="1" stroke-linecap="round"/>
+  </svg>`,
+
+  iron_bar: `<svg class="art" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <ellipse cx="32" cy="56.4" rx="16" ry="3.2" fill="#1f2937" opacity=".13"/>
+    <path d="M12.4 29.6h13.8l4.4 6H9.2z" fill="#d3deea"/>
+    <path d="M9.2 35.6h21.4l-2.4 6.2H11.6z" fill="#93a4b6"/>
+    <path d="M15 31h8.2l2.2 2.8H13z" fill="#f4f8fc"/>
+    <path d="M17.4 37h21.2l6.4 9.2H12.8z" fill="#bfcddc"/>
+    <path d="M12.8 46.2h32.2l-3.8 9.4H16.6z" fill="#7e8fa2"/>
+    <path d="M22.4 38.6h11l3.4 4.2H19z" fill="#f4f8fc"/>
+    <path d="M17.4 48.4h23.4l-.8 2.4H18.2z" fill="#b8c4d2" opacity=".8"/>
+    <path d="M16.6 52.4h20l-.6 1.8H17.2z" fill="#a3b0bf" opacity=".7"/>
+  </svg>`
+};
+
+function cardArt(type) {
+  return CARD_ART[type] || (CARD_DEFS[type] ? CARD_DEFS[type].icon : '');
+}
 
 const CAT_ICON = { unit: '🧑', building: '🏠', resource: '🪵', food: '🍖', gear: '⚔️', enemy: '👺', nature: '🌲', mineral: '⛏️' };
 
@@ -691,8 +1034,8 @@ const CARD_DEFS = {
   meat:        { name: '구운 고기', icon: '🍖', cat: 'food', food: 4, sell: 3 },
   tree:        { name: '나무', icon: '🌲', cat: 'nature', harvest: 'wood', time: 4, sell: 0, maxUses: 5 },
   rock:        { name: '바위', icon: '🪨', cat: 'mineral', harvest: 'stone', time: 4, sell: 0, maxUses: 5 },
-  bush:        { name: '열매 덤불', icon: '🌿', cat: 'nature', harvest: 'berry', time: 3, sell: 0, maxUses: 4 },
-  iron_vein:   { name: '철광맥', icon: '🧲', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0, maxUses: 4 },
+  bush:        { name: '열매 덤불', icon: '🫐', cat: 'nature', harvest: 'berry', time: 3, sell: 0, maxUses: 4 },
+  iron_vein:   { name: '철광맥', icon: '🪨', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0, maxUses: 4 },
   campfire:    { name: '모닥불', icon: '🔥', cat: 'building', hp: 25, sell: 2 },
   hut:         { name: '오두막', icon: '🛖', cat: 'building', hp: 42, sell: 4 },
   depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', hp: 46, sell: 5 },
@@ -983,7 +1326,7 @@ function renderCard(card) {
   el.innerHTML = `
     <div class="card-header"><span>${def.name}</span><span>${hpText}</span></div>
     <div class="card-body">
-      <div class="card-icon">${def.icon}</div>
+      <div class="card-icon">${cardArt(card.type)}</div>
       <div class="card-footer"><span>${atkText}</span><span>${CAT_LABEL[def.cat]}</span></div>
       <div class="progress-wrap" data-on="${card.progress > 0 ? 1 : 0}" style="opacity:${card.progress > 0 ? 1 : 0}">
         <div class="progress-bar" style="width:${Math.max(0, Math.min(100, card.progress * 100))}%"></div>
@@ -1620,6 +1963,56 @@ function sellMultiplier() {
   return state.cards.some(c => c.type === 'market' && c.hp > 0) ? 2 : 1;
 }
 
+/* ── 카드 보유 한도 ─────────────────────────── */
+/* 적·야수는 한도에서 제외하고, 내 보드의 카드만 센다 */
+function getCardCount() {
+  return state.cards.filter(c => CARD_DEFS[c.type] && CARD_DEFS[c.type].cat !== 'enemy').length;
+}
+function getDepotCount() {
+  return state.cards.filter(c => c.type === 'depot' && c.hp > 0).length;
+}
+function getCardCap() {
+  return BASE_CARD_CAP + getDepotCount() * CARD_CAP_PER_DEPOT;
+}
+function showCardCapInfo() {
+  const count = getCardCount();
+  const cap = getCardCap();
+  const depots = getDepotCount();
+  showToast(`🃏 보드 카드 ${count}장 / 한도 ${cap}장\n기본 ${BASE_CARD_CAP}장 + 자원 창고 ${depots}개×${CARD_CAP_PER_DEPOT}장\n한도를 넘겨도 플레이는 가능하지만, 밤 정산 때 초과분이 자동 판매됩니다.`);
+}
+
+/* 밤 정산: 한도 초과분을 자원·장비·식량 순으로 자동 판매 (유닛·건물은 제외) */
+const AUTO_SELL_ORDER = { resource: 1, gear: 2, food: 3, mineral: 4, nature: 5 };
+function autoSellExcess() {
+  let over = getCardCount() - getCardCap();
+  if (over <= 0) return { sold: 0, gold: 0, remain: 0 };
+  const mult = sellMultiplier();
+  const sellable = state.cards
+    .filter(c => {
+      const d = CARD_DEFS[c.type];
+      return d && d.cat !== 'enemy' && d.cat !== 'unit' && d.cat !== 'building' && (d.sell || 0) > 0;
+    })
+    .sort((a, b) => {
+      const da = CARD_DEFS[a.type], db = CARD_DEFS[b.type];
+      return (AUTO_SELL_ORDER[da.cat] || 9) - (AUTO_SELL_ORDER[db.cat] || 9)
+        || da.sell - db.sell || a.id - b.id;
+    });
+  let sold = 0;
+  let gold = 0;
+  for (const c of sellable) {
+    if (over <= 0) break;
+    gold += (CARD_DEFS[c.type].sell || 0) * mult;
+    removeCard(c.id);
+    sold++;
+    over--;
+  }
+  if (sold) {
+    state.gold += gold;
+    updateHUD();
+  }
+  return { sold, gold, remain: Math.max(0, over) };
+}
+
 function closeInspector() {
   document.getElementById('inspector').style.display = 'none';
   document.querySelectorAll('.card.selected').forEach(n => n.classList.remove('selected'));
@@ -1651,7 +2044,7 @@ function inspectCard(card) {
   const isKnownResult = state.discovered.has(card.type) || makeRecipes.some(r => state.unlockedRecipes.has(r.id));
 
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-    <strong>${def.icon} ${def.name}</strong>
+    <strong><span class="insp-art">${cardArt(card.type)}</span>${def.name}</strong>
     <button class="btn" style="padding:2px 8px;min-height:26px" onclick="closeInspector()">✕</button>
   </div>`;
   html += `<div style="color:#d1d5db;line-height:1.45;margin-bottom:6px">${CARD_ROLE[card.type] || ''}</div>`;
@@ -1974,6 +2367,15 @@ function updateHUD() {
   document.getElementById('food-val').textContent = foodHave;
   document.getElementById('food-need').textContent = foodNeed;
   document.getElementById('dex-count').textContent = `${state.discovered.size}/${Object.keys(CARD_DEFS).length}`;
+  const capCount = getCardCount();
+  const capMax = getCardCap();
+  const capVal = document.getElementById('cap-val');
+  if (capVal) capVal.textContent = `${capCount}/${capMax}`;
+  const capPill = document.getElementById('cap-pill');
+  if (capPill) {
+    capPill.classList.toggle('cap-over', capCount > capMax);
+    capPill.title = `보드 카드 ${capCount}장 / 한도 ${capMax}장 · 기본 ${BASE_CARD_CAP} + 창고 ${getDepotCount()}개×${CARD_CAP_PER_DEPOT}`;
+  }
   document.getElementById('free-pack-left').textContent = state.freePacksLeft;
   const hasMarket = sellMultiplier() > 1;
   const sellZone = document.getElementById('sell-zone');
@@ -2050,6 +2452,7 @@ function toggleNoAdsPass() {
 }
 
 function resolveNight() {
+  const notes = [];
   let needed = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].foodNeed || 0), 0);
   const foods = state.cards.filter(c => CARD_DEFS[c.type].food);
   for (const f of foods) {
@@ -2061,12 +2464,17 @@ function resolveNight() {
     const worker = state.cards.find(c => CARD_DEFS[c.type].foodNeed);
     if (worker) {
       removeCard(worker.id);
-      showToast('⚠️ 식량이 부족해 아군 1명이 쓰러졌습니다!');
+      notes.push('⚠️ 식량이 부족해 아군 1명이 쓰러졌습니다!');
       checkTotalWipe();
     }
   } else {
-    showToast(`🌙 ${state.day}일차 밤 식량 정산 완료!`);
+    notes.push(`🌙 ${state.day}일차 밤 식량 정산 완료!`);
   }
+  /* 한도 초과분은 밤 정산에 자동 판매 (자원·장비·식량 → 광물·자연 순, 유닛·건물 제외) */
+  const capResult = autoSellExcess();
+  if (capResult.sold) notes.push(`📦 한도 초과 ${capResult.sold}장 자동 판매 (+${capResult.gold}🪙)`);
+  if (capResult.remain) notes.push(`🃏 한도 초과 ${capResult.remain}장이 남았습니다 · 유닛·건물은 자동 판매하지 않습니다`);
+  if (notes.length) showToast(notes.join('\n'));
   state.day++;
   state.dayTimer = DAY_DURATION;
   if (state.day === 7) {
@@ -2187,9 +2595,9 @@ function renderDex() {
   document.getElementById('dex-list').innerHTML = entries.map(([k, d]) => {
     const found = state.discovered.has(k);
     const cls = ['dex-card', found ? 'found' : '', dexSelected === k ? 'selected' : ''].join(' ');
-    return `<button class="${cls}" data-cat="${d.cat}" onclick="selectDexCard('${k}', this)">
+    return `<button class="${cls}" data-cat="${d.cat}" data-type="${k}" onclick="selectDexCard('${k}', this)">
       <span class="dex-top">${found ? CAT_LABEL[d.cat] : '미발견'}</span>
-      <span class="dex-icon">${found ? d.icon : `<span class="dex-silhouette">${d.icon}</span><span class="dex-q">?</span>`}</span>
+      <span class="dex-icon">${found ? cardArt(k) : `<span class="dex-silhouette">${cardArt(k)}</span><span class="dex-q">?</span>`}</span>
       <span class="dex-name">${found ? d.name : '???'}</span>
       <span class="dex-sub">${found ? dexSubtitle(d) : '???'}</span>
     </button>`;
@@ -2216,8 +2624,8 @@ function renderDexDetail(k) {
   const found = state.discovered.has(k);
   if (!found) {
     box.innerHTML = `
-      <div class="dhead" data-cat="${d.cat}">
-        <span class="dhead-icon"><span class="dex-silhouette">${d.icon}</span></span>
+      <div class="dhead" data-cat="${d.cat}" data-type="${k}">
+        <span class="dhead-icon"><span class="dex-silhouette">${cardArt(k)}</span></span>
         <div><strong>???</strong><small>${CAT_LABEL[d.cat]} · 미발견</small></div>
       </div>
       <div class="dsection"><h4>미발견 카드</h4><p>${dexHint(k, d)}</p></div>`;
@@ -2249,8 +2657,8 @@ function renderDexDetail(k) {
   if (d.act === 2) stats.push(['🏝️ 소속', '2막 군도']);
 
   let html = `
-    <div class="dhead" data-cat="${d.cat}">
-      <span class="dhead-icon">${d.icon}</span>
+    <div class="dhead" data-cat="${d.cat}" data-type="${k}">
+      <span class="dhead-icon">${cardArt(k)}</span>
       <div><strong>${d.name}</strong><small>${CAT_LABEL[d.cat]} · 발견 완료</small></div>
     </div>
     <div class="dsection"><h4>역할</h4><p>${CARD_ROLE[k] || ''}</p></div>`;
