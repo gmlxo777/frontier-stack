@@ -1568,13 +1568,20 @@ function tidyDepots(dt) {
   const pass = window.FrontierMonetization.noAdsPass;
   depotTimer -= dt;
   if (depotTimer > 0) return;
-  depotTimer = pass ? 0.5 : 1.6;
+  depotTimer = pass ? 1.2 : 1.6;
   const types = pass ? VIP_TIDY_TYPES : TIDY_TYPES;
   const depots = state.cards.filter(c => c.type === 'depot' && c.hp > 0);
+  const now = Date.now();
   const busy = new Set(draggingIds);
   for (const stack of getStacks()) {
-    if (!matchRecipe(stack)) continue;
+    const hasRecipe = Boolean(matchRecipe(stack));
+    const mixedTypes = stack.length > 1 && new Set(stack.map(c => c.type)).size > 1;
+    const recentlyTouched = stack.some(c => (c.manualHoldUntil || 0) > now);
+    if (!hasRecipe && !mixedTypes && !recentlyTouched) continue;
     stack.forEach(c => busy.add(c.id));
+  }
+  for (const c of state.cards) {
+    if ((c.manualHoldUntil || 0) > now) busy.add(c.id);
   }
   if (!depots.length) {
     if (pass) autoStackLoose(types, busy);
@@ -1959,6 +1966,11 @@ function bindCardEvents(el, card) {
     if (target) {
       snapGroupUnder(grabbed, target);
       AudioFX.play(300, 0.09, 'triangle');
+    }
+    const holdUntil = Date.now() + 5000;
+    grabbed.forEach(c => { c.manualHoldUntil = holdUntil; });
+    if (target) {
+      getSubStackOf(target).forEach(c => { c.manualHoldUntil = holdUntil; });
     }
     endDrag();
     grabbed.forEach(renderCard);
