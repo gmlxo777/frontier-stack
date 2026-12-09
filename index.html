@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-wide>
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -59,6 +59,7 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .stat-pill {
     background: var(--panel);
@@ -90,21 +91,44 @@
   #top-controls #hud, #top-controls #pack-bar { position: static; }
   #pack-bar .btn { flex: 0 0 auto; white-space: nowrap; }
   .btn.paused { background: #dc2626; border-color: #fca5a5; }
-  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(92px,1fr)); gap: 8px; }
-  .dex-card {
-    border: 2px solid #4b5563;
-    border-radius: 11px;
-    background: #2b241d;
-    overflow: hidden;
-    min-height: 108px;
-    text-align: center;
-    font-size: 11px;
-    font-weight: 800;
-  }
-  .dex-card.found { border-color: var(--card-color); background: #fcfaf4; color: #1f2937; }
-  .dex-card-top { padding: 3px 5px; background: #4b5563; color: white; }
-  .dex-card.found .dex-card-top { background: var(--card-color); }
-  .dex-card-icon { font-size: 30px; padding: 7px 0 2px; }
+  /* ── 도감(Cardopedia) ─────────────────────────── */
+  .dex-modal { display: flex; flex-direction: column; width: min(800px, 100%); height: min(86vh, 780px); max-height: 86vh; padding: 12px; overflow: hidden; }
+  .dex-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex: 0 0 auto; }
+  .dex-head h3 { margin: 0; font-size: 15px; flex: 1 1 auto; }
+  .dex-count { font-size: 11px; font-weight: 800; color: #fde68a; background: rgba(251,191,36,.12); border: 1px solid rgba(251,191,36,.45); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+  .dex-filters { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; flex: 0 0 auto; scrollbar-width: none; }
+  .dex-filters::-webkit-scrollbar { display: none; }
+  .dex-chip { flex: 0 0 auto; font-family: inherit; font-size: 11px; font-weight: 800; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-light); color: #e5e7eb; min-height: 30px; cursor: pointer; }
+  .dex-chip.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .dex-main { display: flex; gap: 10px; flex: 1 1 auto; min-height: 0; }
+  .dex-scroll { flex: 1 1 auto; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; padding-bottom: 8px; }
+  .dex-card { position: relative; display: flex; flex-direction: column; aspect-ratio: 108 / 134; padding: 0; overflow: hidden; border-radius: 11px; border: 2.5px solid #4b5563; background: #241e18; color: #9ca3af; font-family: inherit; text-align: center; cursor: pointer; transition: transform .1s ease, box-shadow .15s ease; }
+  .dex-card.found { border-color: var(--card-color); background: var(--card-bg); color: #1f2937; box-shadow: 0 4px 10px rgba(0,0,0,.4); }
+  .dex-card:active { transform: scale(.95); }
+  .dex-card.selected { box-shadow: 0 0 0 3px #60a5fa, 0 0 18px rgba(96,165,250,.55); }
+  .dex-top { display: block; background: #4b5563; color: #fff; font-size: 9px; font-weight: 800; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dex-card.found .dex-top { background: var(--card-color); }
+  .dex-icon { position: relative; display: flex; align-items: center; justify-content: center; flex: 1 1 auto; font-size: 30px; line-height: 1; }
+  .dex-silhouette { filter: brightness(0) saturate(0); opacity: .25; }
+  .dex-q { position: absolute; font-size: 17px; font-weight: 900; color: #cbd5e1; text-shadow: 0 1px 3px #000; }
+  .dex-name { display: block; font-size: 10.5px; font-weight: 800; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dex-sub { display: block; font-size: 8.5px; font-weight: 700; opacity: .8; padding: 2px 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dex-detail { flex: 0 0 268px; width: 268px; overflow-y: auto; background: #221b15; border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px; line-height: 1.5; }
+  .dex-empty { color: #9ca3af; font-size: 12px; text-align: center; padding: 34px 8px; line-height: 1.7; }
+  .dhead { display: flex; align-items: center; gap: 9px; border-radius: 10px; padding: 8px 9px; background: var(--card-color, #374151); color: #fff; }
+  .dhead-icon { font-size: 30px; line-height: 1; }
+  .dhead strong { font-size: 14px; display: block; }
+  .dhead small { font-size: 10.5px; opacity: .92; font-weight: 700; }
+  .dsection { margin-top: 9px; }
+  .dsection h4 { margin: 0 0 4px; font-size: 11px; font-weight: 800; color: #fbbf24; letter-spacing: .2px; }
+  .dsection p { margin: 0; color: #d1d5db; font-size: 11.5px; }
+  .dstats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; }
+  .dstat { display: flex; justify-content: space-between; gap: 4px; background: #2d241c; border: 1px solid #4a3a2b; border-radius: 7px; padding: 3px 6px; font-size: 11px; }
+  .dstat b { color: #fde68a; }
+  .drecipe { background: #2d241c; border: 1px solid #4a3a2b; border-radius: 8px; padding: 5px 7px; margin-bottom: 4px; font-size: 11px; line-height: 1.5; }
+  .drecipe .arrow { color: #60a5fa; font-weight: 800; }
+  .dtime { color: #9ca3af; font-size: 10px; }
   .btn {
     background: var(--panel-light);
     color: var(--text);
@@ -179,9 +203,8 @@
   }
   .card.dragging {
     cursor: grabbing;
-    transform: scale(1.05) rotate(1.5deg);
+    transform: scale(1.04);
     box-shadow: 0 18px 32px rgba(30,20,10,.45);
-    z-index: 9999;
   }
   .card.selected { box-shadow: 0 0 0 3.5px #2563eb; }
   [data-cat="unit"] { --card-color: #1d4ed8; --card-bg: #eff6ff; }
@@ -290,11 +313,14 @@
     top: calc(108px + var(--safe-top));
     left: 50%;
     transform: translateX(-50%);
+    max-width: min(88vw, 420px);
+    text-align: center;
+    line-height: 1.4;
     background: rgba(17, 24, 39, 0.95);
     border: 1px solid #60a5fa;
     color: #fff;
     padding: 7px 14px;
-    border-radius: 999px;
+    border-radius: 16px;
     font-size: 12px;
     font-weight: 700;
     z-index: 200;
@@ -334,6 +360,75 @@
     align-items: center;
     gap: 8px;
   }
+
+  /* ── 전투·채집 피드백 ─────────────────────────── */
+  .float-text {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-weight: 900;
+    pointer-events: none;
+    white-space: nowrap;
+    z-index: 8600;
+    text-shadow: 0 2px 4px rgba(0,0,0,.85), 0 0 2px #000;
+    animation: floatUp .95s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, -30%) scale(.7); }
+    18% { opacity: 1; transform: translate(-50%, -85%) scale(1.16); }
+    100% { opacity: 0; transform: translate(-50%, -230%) scale(.95); }
+  }
+  .laser-beam {
+    position: absolute;
+    height: 3px;
+    border-radius: 3px;
+    transform-origin: 0 50%;
+    pointer-events: none;
+    z-index: 8500;
+    background: linear-gradient(90deg, rgba(254,240,138,.2), #fbbf24 35%, #f97316 75%, #ef4444);
+    box-shadow: 0 0 10px rgba(251,191,36,.95), 0 0 20px rgba(239,68,68,.55);
+    animation: beamFade .3s ease-out forwards;
+  }
+  @keyframes beamFade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+  .hit-spark {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 8550;
+    background: radial-gradient(circle, rgba(255,255,255,.95), rgba(251,191,36,.7) 40%, transparent 70%);
+    animation: sparkPop .34s ease-out forwards;
+  }
+  @keyframes sparkPop { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(1.55); } }
+  .card.spawn-in { animation: spawnIn .36s cubic-bezier(.2,1.5,.5,1); }
+  @keyframes spawnIn { 0% { transform: scale(.55); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .card.tidying { transition: left .32s ease, top .32s ease; }
+  .card.stack-follow { box-shadow: 0 12px 24px rgba(30,20,10,.42); }
+  .buff-pill { display: none; }
+  .buff-pill.on { display: inline-flex; color: #a7f3d0; border-color: rgba(52,211,153,.45); }
+  .range-ring { z-index: 3; }
+
+  /* ── 모바일 ──────────────────────────────────── */
+  @media (max-width: 640px) {
+    .modal { padding: 12px; }
+    .dex-main { flex-direction: column; }
+    .dex-detail { flex: 0 0 auto; width: auto; max-height: 50%; }
+    .dex-grid { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+    .dex-icon { font-size: 26px; }
+    .dex-name { font-size: 10px; }
+  }
+  @media (max-width: 480px) {
+    #hud { padding: calc(6px + var(--safe-top)) 8px 6px; gap: 6px; }
+    .stat-pill { font-size: 11.5px; padding: 4px 8px; }
+    #day-progress { width: 46px; }
+    #hud .btn { padding: 4px 7px; font-size: 11px; min-height: 32px; }
+    .hud-group { gap: 4px; }
+    #pack-bar { padding: 5px 8px; }
+    #pack-bar .btn { font-size: 11px; padding: 5px 8px; }
+    #inspector { width: min(300px, calc(100vw - 156px)); max-height: 38vh; font-size: 11.5px; }
+    #sell-zone { width: 108px; height: 56px; font-size: 11px; }
+  }
 </style>
 </head>
 <body>
@@ -345,6 +440,7 @@
     <div class="stat-pill" style="color:var(--gold)">🪙 <span id="gold-val">15</span></div>
     <div class="stat-pill" style="color:var(--food)">🍖 <span id="food-val">0</span> / <span id="food-need">2</span></div>
     <div class="stat-pill">📖 <span id="dex-count">0/0</span></div>
+    <div class="stat-pill buff-pill" id="buff-pill"></div>
   </div>
   <div class="hud-group">
     <button class="btn" id="pause-btn" onclick="togglePause()">⏸️ 정지</button>
@@ -353,6 +449,7 @@
     <button class="btn" onclick="openModal('quest-modal')">🎯 퀘스트</button>
     <button class="btn" onclick="openModal('dex-modal')">📖 도감</button>
     <button class="btn gold" onclick="openModal('pass-modal')">👑 패스</button>
+    <button class="btn" onclick="requestNewGame()" aria-label="새 게임" title="새 게임">🔄</button>
   </div>
 </div>
 
@@ -387,16 +484,24 @@
       <button class="btn" onclick="closeModals()">닫기</button>
     </div>
     <div id="quest-list"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:10px">
+      <button class="btn danger" onclick="requestNewGame()">🔄 새 게임</button>
+    </div>
   </div>
 </div>
 
 <div id="dex-modal" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
-  <div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <h3 style="margin:0">📖 발견 도감 (Cardopedia)</h3>
+  <div class="modal dex-modal">
+    <div class="dex-head">
+      <h3>📖 발견 도감</h3>
+      <span class="dex-count" id="dex-count-label">0/0</span>
       <button class="btn" onclick="closeModals()">닫기</button>
     </div>
-    <div class="dex-grid" id="dex-list"></div>
+    <div class="dex-filters" id="dex-filters"></div>
+    <div class="dex-main">
+      <div class="dex-scroll"><div class="dex-grid" id="dex-list"></div></div>
+      <div class="dex-detail" id="dex-detail"></div>
+    </div>
   </div>
 </div>
 
@@ -412,11 +517,23 @@
       • 3배속 및 자동 자원 흡수 편의 기능 활성화
     </p>
     <button class="btn gold" style="width:100%;justify-content:center" id="pass-toggle-btn" onclick="toggleNoAdsPass()">패스 활성화 / 상태 전환</button>
+    <button class="btn danger" style="width:100%;justify-content:center;margin-top:8px" onclick="requestNewGame()">🔄 새 게임 (저장 초기화)</button>
   </div>
 </div>
 
 <div id="event-modal" class="modal-backdrop">
   <div class="modal" id="event-modal-body"></div>
+</div>
+
+<div id="confirm-modal" class="modal-backdrop">
+  <div class="modal" style="max-width:348px">
+    <h3 id="confirm-title">확인</h3>
+    <p id="confirm-message" style="font-size:13px;color:#d1d5db;line-height:1.6;margin:0"></p>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn" style="flex:1;justify-content:center" onclick="closeConfirm()">취소</button>
+      <button class="btn danger" id="confirm-ok-btn" style="flex:1;justify-content:center">확인</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -428,6 +545,60 @@ const CAT_LABEL = {
 const DAY_DURATION = 90;
 const BOARD_CENTER_X = 1300;
 const BOARD_CENTER_Y = 900;
+const BOARD_W = 2600;
+const BOARD_H = 1800;
+const CARD_W = 108;
+const CARD_H = 142;
+const STACK_LINK_X = 44;
+const STACK_LINK_Y = 54;
+const STACK_STEP = 28;
+const AGGRO_RANGE = 700;
+const SAVE_KEY = 'frontier_stack_save_v1';
+const WEAPON_RESULTS = new Set(['spear', 'bow', 'sword']);
+const TIDY_ORDER = ['wood', 'stone', 'iron_ore', 'iron_bar'];
+const TIDY_TYPES = new Set(TIDY_ORDER);
+
+const CARD_ROLE = {
+  worker: '채집과 제작의 중심 일꾼. 자연·광물 카드 옆에 두면 자원을 캐고, 건물·장비·병력 조합의 인력으로 소모됩니다. 밤마다 식량 2를 먹습니다.',
+  spearman: '창으로 가까운 적을 찌르는 근접 병력. 사거리 75 안의 적을 1.2초마다 공격합니다.',
+  archer: '사거리 240의 원거리 저격수. 적이 다가오기 전에 먼저 쏩니다.',
+  knight: '체력 48의 최전선 방패. 적의 공격을 가장 오래 버팁니다.',
+  wood: '기본 건축 자원. 나무 카드 옆에 일꾼을 붙이면 채집됩니다.',
+  stone: '건축 자원. 바위에서 채집하며 창고·대장간·감시탑의 재료입니다.',
+  iron_ore: '제련 재료. 철광맥에서 채집하며 모닥불과 조합하면 철괴가 됩니다.',
+  iron_bar: '철괴. 철검 제작의 핵심 재료입니다.',
+  spear: '창병의 무기. 일꾼과 조합하면 창병이 됩니다.',
+  bow: '궁수의 무기. 일꾼과 조합하면 궁수가 됩니다.',
+  sword: '기사의 무기. 일꾼과 조합하면 기사가 됩니다.',
+  berry: '식량 1. 덤불에서 채집하거나 밭과 일꾼으로 생산합니다.',
+  bread: '식량 3. 열매 2개를 모닥불에 구우면 완성됩니다.',
+  meat: '식량 4. 늑대를 잡으면 떨어집니다.',
+  tree: '통나무를 주는 자연 카드. 일꾼을 붙이면 4초마다 통나무가 하나씩 나옵니다.',
+  rock: '돌을 주는 광물 카드. 일꾼을 붙이면 4초마다 돌이 하나씩 나옵니다.',
+  bush: '열매를 주는 자연 카드. 일꾼을 붙이면 3초마다 열매가 하나씩 나옵니다.',
+  iron_vein: '철광석을 주는 광물 카드. 일꾼을 붙이면 5초마다 철광석이 하나씩 나옵니다.',
+  campfire: '불꽃을 유지하는 시설. 요리·제련 조합의 필수 건물입니다.',
+  hut: '개척자의 거처. 빵과 조합하면 일꾼을 다시 불러옵니다.',
+  depot: '자원 창고. 주변에 흩어진 자원을 옆으로 자동 정리합니다.',
+  farm: '재배 시설. 일꾼과 조합하면 열매 2개를 생산합니다.',
+  watchtower: '원거리 방어 시설. 사거리 280 안의 적을 1.4초마다 자동 저격합니다.',
+  smithy: '대장간. 아군 전체의 공격력을 올리고 무기 제작을 빠르게 합니다.',
+  wolf: '빠른 야생 늑대. 가까운 아군이나 건물을 물어뜯고, 쓰러지면 구운 고기를 남깁니다.',
+  goblin: '약탈자 고블린. 쓰러지면 철광석을 남깁니다.',
+  dragon: '1막 보스. 체력 110·공격력 12로 아군 진영을 태웁니다. 격파하면 철검을 남깁니다.',
+  kraken: '2막 최종 보스. 체력 160·공격력 15. 격파하면 기사를 남깁니다.'
+};
+
+const BUILDING_EFFECT = {
+  campfire: '요리·제련의 열원. 열매 2 + 모닥불 = 빵, 철광석 2 + 모닥불 = 철괴. 조합해도 모닥불은 남습니다.',
+  hut: '일꾼 모집의 거점. 빵 + 오두막 = 일꾼 1명 (오두막은 유지).',
+  farm: '밭 + 일꾼 = 열매 2개를 4초마다 생산합니다. 일꾼은 유지됩니다.',
+  watchtower: '사거리 280 안의 적을 1.4초마다 공격력 4로 자동 저격합니다 (레이저 사격). 카드를 탭하면 사거리 링이 표시됩니다.',
+  smithy: '보드에 1개만 있어도 모든 아군 유닛 공격력 +2, 무기(나무 창·사냥활·철검) 제작 시간 30% 단축.',
+  depot: '주변 260px 안의 떨어진 자원(통나무·돌·철광석·철괴)을 창고 옆으로 자동으로 모아 정리합니다. 드래그 중이거나 조합 중인 스택은 건드리지 않습니다.'
+};
+
+const CAT_ICON = { unit: '🧑', building: '🏠', resource: '🪵', food: '🍖', gear: '⚔️', enemy: '👺', nature: '🌲', mineral: '⛏️' };
 
 const CARD_DEFS = {
   worker:      { name: '일꾼', icon: '🧑', cat: 'unit', hp: 20, atk: 3, range: 65, sell: 0, foodNeed: 2 },
@@ -448,12 +619,12 @@ const CARD_DEFS = {
   rock:        { name: '바위', icon: '🪨', cat: 'mineral', harvest: 'stone', time: 4, sell: 0 },
   bush:        { name: '열매 덤불', icon: '🌿', cat: 'nature', harvest: 'berry', time: 3, sell: 0 },
   iron_vein:   { name: '철광맥', icon: '⛏️', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0 },
-  campfire:    { name: '모닥불', icon: '🔥', cat: 'building', sell: 2 },
-  hut:         { name: '오두막', icon: '🛖', cat: 'building', sell: 4 },
-  depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', sell: 5 },
-  farm:        { name: '밭', icon: '🌾', cat: 'building', sell: 4 },
-  watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', sell: 5 },
-  smithy:      { name: '대장간', icon: '⚒️', cat: 'building', sell: 6 },
+  campfire:    { name: '모닥불', icon: '🔥', cat: 'building', hp: 25, sell: 2 },
+  hut:         { name: '오두막', icon: '🛖', cat: 'building', hp: 42, sell: 4 },
+  depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', hp: 46, sell: 5 },
+  farm:        { name: '밭', icon: '🌾', cat: 'building', hp: 34, sell: 4 },
+  watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', hp: 40, atk: 4, range: 280, interval: 1.4, sell: 5 },
+  smithy:      { name: '대장간', icon: '⚒️', cat: 'building', hp: 48, sell: 6 },
   wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 18, atk: 4, range: 65, drop: 'meat' },
   goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 65, drop: 'iron_ore' },
   dragon:      { name: '고대 화룡', icon: '🐉', cat: 'enemy', hp: 110, atk: 12, range: 90, drop: 'sword', boss: 1 },
@@ -533,49 +704,64 @@ window.FrontierMonetization = {
   }
 };
 
-let state = {
-  act: 1,
-  day: 1,
-  dayTimer: DAY_DURATION,
-  paused: false,
-  harvestedBerry: false,
-  speed: 1,
-  gold: 15,
-  cards: [],
-  discovered: new Set(['worker', 'wood', 'stone', 'berry', 'tree', 'rock', 'bush']),
-  unlockedRecipes: new Set(),
-  completedQuests: new Set(),
-  freePacksLeft: 5,
-  reviveUsed: false,
-  boss1Defeated: false,
-  boss2Defeated: false,
-  actConfirmStep: 0,
-  pan: { x: 0, y: 0, scale: 1 }
-};
+function createInitialState() {
+  return {
+    act: 1,
+    day: 1,
+    dayTimer: DAY_DURATION,
+    paused: false,
+    harvestedBerry: false,
+    speed: 1,
+    gold: 15,
+    cards: [],
+    discovered: new Set(['worker', 'wood', 'stone', 'berry', 'tree', 'rock', 'bush']),
+    unlockedRecipes: new Set(),
+    completedQuests: new Set(),
+    freePacksLeft: 5,
+    reviveUsed: false,
+    boss1Defeated: false,
+    boss2Defeated: false,
+    actConfirmStep: 0,
+    pan: { x: 0, y: 0, scale: 1 }
+  };
+}
 
+let state = createInitialState();
 let nextId = 1;
+let selectedCardId = null;
+let dexSelected = null;
+let dexFilter = 'all';
+let confirmHandler = null;
+let depotTimer = 0;
+const draggingIds = new Set();
 const boardEl = document.getElementById('board');
 const viewportEl = document.getElementById('board-viewport');
 
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
+  const header = document.getElementById('pack-bar');
+  const bottom = header ? header.getBoundingClientRect().bottom : 0;
+  el.style.top = Math.round(bottom + 10) + 'px';
   el.style.opacity = '1';
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2400);
 }
 
-function findFreeSpot(baseX = BOARD_CENTER_X - 54, baseY = BOARD_CENTER_Y - 71) {
+function findFreeSpot(baseX = BOARD_CENTER_X - CARD_W / 2, baseY = BOARD_CENTER_Y - CARD_H / 2) {
   for (let r = 0; r < 14; r++) {
     for (let a = 0; a < 12; a++) {
       const angle = (a / 12) * Math.PI * 2 + r * 0.4;
-      const x = Math.max(40, Math.min(2420, Math.round(baseX + Math.cos(angle) * r * 62)));
-      const y = Math.max(120, Math.min(1620, Math.round(baseY + Math.sin(angle) * r * 62)));
+      const x = Math.max(40, Math.min(BOARD_W - 160, Math.round(baseX + Math.cos(angle) * r * 62)));
+      const y = Math.max(120, Math.min(BOARD_H - 190, Math.round(baseY + Math.sin(angle) * r * 62)));
       const overlap = state.cards.some(c => Math.abs(c.x - x) < 72 && Math.abs(c.y - y) < 88);
       if (!overlap) return { x, y };
     }
   }
-  return { x: baseX + Math.random() * 80, y: baseY + Math.random() * 80 };
+  return {
+    x: Math.max(40, Math.min(BOARD_W - 160, baseX + Math.random() * 80)),
+    y: Math.max(120, Math.min(BOARD_H - 190, baseY + Math.random() * 80))
+  };
 }
 
 function spawnCard(type, x, y, skipDiscover = false) {
@@ -585,8 +771,8 @@ function spawnCard(type, x, y, skipDiscover = false) {
   const card = {
     id: nextId++,
     type,
-    x: pos.x,
-    y: pos.y,
+    x: Math.round(pos.x),
+    y: Math.round(pos.y),
     hp: def.hp || 10,
     maxHp: def.hp || 10,
     progress: 0,
@@ -595,8 +781,16 @@ function spawnCard(type, x, y, skipDiscover = false) {
   state.cards.push(card);
   if (!skipDiscover) state.discovered.add(type);
   renderCard(card);
+  popIn(card);
   updateHUD();
   return card;
+}
+
+function popIn(card) {
+  const el = document.getElementById('card-' + card.id);
+  if (!el) return;
+  el.classList.add('spawn-in');
+  setTimeout(() => el.classList.remove('spawn-in'), 420);
 }
 
 function removeCard(id) {
@@ -606,6 +800,7 @@ function removeCard(id) {
     const el = document.getElementById('card-' + id);
     if (el) el.remove();
   }
+  draggingIds.delete(id);
 }
 
 function renderCard(card) {
@@ -616,12 +811,14 @@ function renderCard(card) {
     el.id = 'card-' + card.id;
     el.className = 'card';
     el.dataset.cat = def.cat;
+    el.dataset.type = card.type;
     boardEl.appendChild(el);
     bindCardEvents(el, card);
   }
-  el.style.left = card.x + 'px';
-  el.style.top = card.y + 'px';
-  const hpText = def.hp ? `❤️${Math.ceil(card.hp)}` : (def.food ? `🍖+${def.food}` : (def.sell ? `🪙${def.sell}` : ''));
+  if (!draggingIds.has(card.id)) el.style.zIndex = String(100 + Math.max(0, Math.round(card.y)));
+  el.style.left = Math.round(card.x) + 'px';
+  el.style.top = Math.round(card.y) + 'px';
+  const hpText = def.hp ? `❤️${Math.max(0, Math.ceil(card.hp))}` : (def.food ? `🍖+${def.food}` : (def.sell ? `🪙${def.sell}` : ''));
   const atkText = def.atk ? `⚔️${def.atk}` : '';
   el.innerHTML = `
     <div class="card-header"><span>${def.name}</span><span>${hpText}</span></div>
@@ -633,6 +830,28 @@ function renderCard(card) {
       </div>
     </div>
   `;
+}
+
+/* ── 스택 ─────────────────────────────────────── */
+function getSubStackOf(card, excludeIds = null, direction = 'all') {
+  const start = state.cards.find(c => c.id === card.id) || card;
+  const seen = new Set([start.id]);
+  const group = [start];
+  const queue = [start];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const other of state.cards) {
+      if (seen.has(other.id)) continue;
+      if (excludeIds && excludeIds.has(other.id)) continue;
+      if (Math.abs(other.x - cur.x) >= STACK_LINK_X || Math.abs(other.y - cur.y) >= STACK_LINK_Y) continue;
+      if (direction === 'down' && other.y < start.y - 1) continue;
+      seen.add(other.id);
+      group.push(other);
+      queue.push(other);
+    }
+  }
+  group.sort((a, b) => a.y - b.y);
+  return group;
 }
 
 function getStacks() {
@@ -647,7 +866,7 @@ function getStacks() {
       added = false;
       for (const other of state.cards) {
         if (visited.has(other.id)) continue;
-        if (group.some(g => Math.abs(g.x - other.x) < 42 && Math.abs(g.y - other.y) < 54)) {
+        if (group.some(g => Math.abs(g.x - other.x) < STACK_LINK_X && Math.abs(g.y - other.y) < STACK_LINK_Y)) {
           group.push(other);
           visited.add(other.id);
           added = true;
@@ -658,6 +877,183 @@ function getStacks() {
     stacks.push(group);
   }
   return stacks;
+}
+
+function snapGroupUnder(group, target) {
+  const exclude = new Set(group.map(c => c.id));
+  const targetStack = getSubStackOf(target, exclude);
+  const bottom = Math.max(...targetStack.map(c => c.y));
+  const sorted = [...group].sort((a, b) => a.y - b.y);
+  sorted.forEach((c, i) => {
+    c.x = Math.round(target.x);
+    c.y = Math.round(bottom + STACK_STEP * (i + 1));
+  });
+}
+
+function moveCardTo(card, x, y) {
+  card.x = x;
+  card.y = y;
+  const el = document.getElementById('card-' + card.id);
+  if (!el) {
+    renderCard(card);
+    return;
+  }
+  el.classList.add('tidying');
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.zIndex = String(100 + Math.max(0, Math.round(y)));
+  setTimeout(() => { if (el.parentNode) el.classList.remove('tidying'); }, 380);
+}
+
+/* ── 전투·채집 이펙트 ─────────────────────────── */
+function floatText(boardX, boardY, text, color = '#fca5a5', size = 15) {
+  const el = document.createElement('div');
+  el.className = 'float-text';
+  el.textContent = text;
+  el.style.left = Math.round(boardX) + 'px';
+  el.style.top = Math.round(boardY) + 'px';
+  el.style.color = color;
+  el.style.fontSize = size + 'px';
+  boardEl.appendChild(el);
+  setTimeout(() => el.remove(), 1020);
+}
+
+function flashHit(card) {
+  const el = document.getElementById('card-' + card.id);
+  if (!el || !el.animate) return;
+  el.animate([
+    { transform: 'translate(-4px, 0)', filter: 'brightness(1.35) saturate(3) hue-rotate(-18deg)' },
+    { transform: 'translate(4px, -1px)', filter: 'brightness(1.45) saturate(3.4) hue-rotate(-18deg)', offset: 0.3 },
+    { transform: 'translate(-3px, 1px)', filter: 'brightness(1.15) saturate(2) hue-rotate(-12deg)', offset: 0.6 },
+    { transform: 'translate(0, 0)', filter: 'none', offset: 1 }
+  ], { duration: 330, easing: 'ease-out' });
+}
+
+function laserBeam(from, to) {
+  const x1 = from.x + CARD_W / 2;
+  const y1 = from.y + CARD_H / 2;
+  const x2 = to.x + CARD_W / 2;
+  const y2 = to.y + CARD_H / 2;
+  const dist = Math.hypot(x2 - x1, y2 - y1);
+  const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  const beam = document.createElement('div');
+  beam.className = 'laser-beam';
+  beam.style.left = x1 + 'px';
+  beam.style.top = (y1 - 1.5) + 'px';
+  beam.style.width = dist + 'px';
+  beam.style.transform = `rotate(${angle}deg)`;
+  boardEl.appendChild(beam);
+  setTimeout(() => beam.remove(), 340);
+  const spark = document.createElement('div');
+  spark.className = 'hit-spark';
+  spark.style.left = x2 + 'px';
+  spark.style.top = y2 + 'px';
+  boardEl.appendChild(spark);
+  setTimeout(() => spark.remove(), 380);
+}
+
+function dealDamage(target, amount, source, opts = {}) {
+  if (!target || target.hp <= 0) return;
+  target.hp -= amount;
+  if (opts.laser && source) laserBeam(source, target);
+  flashHit(target);
+  floatText(
+    target.x + CARD_W / 2 + (Math.random() * 26 - 13),
+    target.y + 26,
+    '-' + Math.round(amount),
+    opts.color || '#fca5a5',
+    opts.big ? 20 : 15
+  );
+  AudioFX.play(opts.sound || 140, 0.07, 'sawtooth');
+  renderCard(target);
+  if (target.hp <= 0) killCard(target);
+}
+
+function killCard(card) {
+  const def = CARD_DEFS[card.type];
+  floatText(card.x + CARD_W / 2, card.y + 60, '💀', '#f87171', 24);
+  if (def.drop) {
+    const spot = findFreeSpot(card.x + 120, card.y);
+    spawnCard(def.drop, spot.x, spot.y);
+  }
+  if (def.boss === 1) {
+    state.boss1Defeated = true;
+    window.FrontierMonetization.showInterstitial('act1_boss_defeated');
+    showBossVictory(1);
+  } else if (def.boss === 2) {
+    state.boss2Defeated = true;
+    showBossVictory(2);
+  }
+  removeCard(card.id);
+  if (def.cat === 'unit') checkTotalWipe();
+  saveGame();
+}
+
+function moveEnemyToward(enemy, eDef, targets, dt) {
+  if (draggingIds.has(enemy.id)) return;
+  let best = null;
+  let bestDist = Infinity;
+  for (const t of targets) {
+    if (t.hp <= 0) continue;
+    const d = Math.hypot(t.x - enemy.x, t.y - enemy.y);
+    if (d < bestDist) { bestDist = d; best = t; }
+  }
+  if (!best || bestDist > AGGRO_RANGE) return;
+  const stopAt = eDef.range * 0.85;
+  if (bestDist <= stopAt) return;
+  const speed = eDef.speed || (eDef.boss ? 16 : 26);
+  const step = Math.min(speed * dt, bestDist - stopAt);
+  if (step <= 0) return;
+  enemy.x = Math.max(30, Math.min(BOARD_W - 140, enemy.x + ((best.x - enemy.x) / bestDist) * step));
+  enemy.y = Math.max(80, Math.min(BOARD_H - 170, enemy.y + ((best.y - enemy.y) / bestDist) * step));
+  renderCard(enemy);
+}
+
+function tidyDepots(dt) {
+  depotTimer -= dt;
+  if (depotTimer > 0) return;
+  depotTimer = 1.6;
+  const depots = state.cards.filter(c => c.type === 'depot' && c.hp > 0);
+  if (!depots.length) return;
+  const busy = new Set(draggingIds);
+  for (const stack of getStacks()) {
+    if (!matchRecipe(stack)) continue;
+    stack.forEach(c => busy.add(c.id));
+  }
+  for (const depot of depots) {
+    const loose = state.cards
+      .filter(c => TIDY_TYPES.has(c.type) && !busy.has(c.id) && Math.hypot(c.x - depot.x, c.y - depot.y) <= 260)
+      .sort((a, b) => TIDY_ORDER.indexOf(a.type) - TIDY_ORDER.indexOf(b.type) || a.y - b.y);
+    loose.forEach((c, i) => {
+      const tx = Math.round(depot.x + 118 + (i % 2) * 16);
+      const ty = Math.round(depot.y + 10 + i * 26);
+      if (Math.abs(c.x - tx) < 2 && Math.abs(c.y - ty) < 2) return;
+      moveCardTo(c, tx, ty);
+    });
+  }
+}
+
+function updateRangeRing() {
+  const ring = document.querySelector('.range-ring');
+  if (!ring) return;
+  const card = state.cards.find(c => c.id === selectedCardId);
+  if (!card) { ring.remove(); return; }
+  ring.style.left = (card.x + CARD_W / 2) + 'px';
+  ring.style.top = (card.y + CARD_H / 2) + 'px';
+}
+
+function getCameraCenter() {
+  const vp = viewportEl.getBoundingClientRect();
+  const topBar = Math.max(
+    document.getElementById('hud').getBoundingClientRect().bottom || 0,
+    document.getElementById('pack-bar').getBoundingClientRect().bottom || 0
+  );
+  const screenX = vp.left + vp.width / 2;
+  const screenY = topBar + (vp.top + vp.height - topBar) / 2;
+  return {
+    x: (screenX - state.pan.x) / state.pan.scale - CARD_W / 2,
+    y: (screenY - state.pan.y) / state.pan.scale - CARD_H / 2
+  };
 }
 
 function matchRecipe(stack) {
@@ -673,62 +1069,195 @@ function matchRecipe(stack) {
   return null;
 }
 
+/* ── 저장 / 이어하기 ───────────────────────────── */
+function saveGame() {
+  try {
+    const data = {
+      v: 1,
+      act: state.act,
+      day: state.day,
+      dayTimer: Math.round(state.dayTimer * 10) / 10,
+      gold: state.gold,
+      cards: state.cards.map(c => ({
+        id: c.id,
+        type: c.type,
+        x: Math.round(c.x),
+        y: Math.round(c.y),
+        hp: Math.round(c.hp * 10) / 10,
+        maxHp: c.maxHp
+      })),
+      discovered: [...state.discovered],
+      unlockedRecipes: [...state.unlockedRecipes],
+      completedQuests: [...state.completedQuests],
+      freePacksLeft: state.freePacksLeft,
+      reviveUsed: state.reviveUsed,
+      boss1Defeated: state.boss1Defeated,
+      boss2Defeated: state.boss2Defeated,
+      harvestedBerry: state.harvestedBerry,
+      noAdsPass: window.FrontierMonetization.noAdsPass,
+      nextId,
+      pan: {
+        x: Math.round(state.pan.x),
+        y: Math.round(state.pan.y),
+        scale: Math.round(state.pan.scale * 1000) / 1000
+      }
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (_) {}
+}
+
+function loadGame() {
+  let raw = null;
+  try { raw = localStorage.getItem(SAVE_KEY); } catch (_) { return false; }
+  if (!raw) return false;
+  try {
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.cards)) return false;
+    state.act = d.act === 2 ? 2 : 1;
+    state.day = Number.isFinite(d.day) ? d.day : 1;
+    state.dayTimer = Number.isFinite(d.dayTimer) ? Math.max(1, d.dayTimer) : DAY_DURATION;
+    state.gold = Number.isFinite(d.gold) ? d.gold : 15;
+    state.discovered = new Set(Array.isArray(d.discovered) ? d.discovered.filter(k => CARD_DEFS[k]) : []);
+    state.unlockedRecipes = new Set(Array.isArray(d.unlockedRecipes) ? d.unlockedRecipes.filter(r => MASTER_RECIPES.some(m => m.id === r)) : []);
+    state.completedQuests = new Set(Array.isArray(d.completedQuests) ? d.completedQuests : []);
+    state.freePacksLeft = Number.isFinite(d.freePacksLeft) ? d.freePacksLeft : 5;
+    state.reviveUsed = !!d.reviveUsed;
+    state.boss1Defeated = !!d.boss1Defeated;
+    state.boss2Defeated = !!d.boss2Defeated;
+    state.harvestedBerry = !!d.harvestedBerry;
+    window.FrontierMonetization.noAdsPass = !!d.noAdsPass;
+    state.cards = d.cards.filter(c => c && CARD_DEFS[c.type]).map(c => {
+      const def = CARD_DEFS[c.type];
+      const maxHp = def.hp || 10;
+      return {
+        id: c.id,
+        type: c.type,
+        x: Math.max(20, Math.min(BOARD_W - 140, Number(c.x) || BOARD_CENTER_X)),
+        y: Math.max(70, Math.min(BOARD_H - 160, Number(c.y) || BOARD_CENTER_Y)),
+        hp: Number.isFinite(c.hp) ? c.hp : maxHp,
+        maxHp,
+        progress: 0,
+        atkCooldown: 0
+      };
+    }).filter(c => c.hp > 0);
+    nextId = Number.isFinite(d.nextId) ? d.nextId : (state.cards.reduce((m, c) => Math.max(m, c.id), 0) + 1);
+    if (d.pan) {
+      state.pan.x = Number(d.pan.x) || 0;
+      state.pan.y = Number(d.pan.y) || 0;
+      state.pan.scale = Math.min(1.6, Math.max(0.55, Number(d.pan.scale) || 1));
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function bindCardEvents(el, card) {
-  let startX, startY, origX, origY, moved = false;
+  let startX = 0, startY = 0, moved = false, group = [];
+
+  const endDrag = () => {
+    group.forEach(c => draggingIds.delete(c.id));
+    document.querySelectorAll('.card.stack-follow').forEach(n => n.classList.remove('stack-follow'));
+    el.classList.remove('dragging');
+  };
+
   el.addEventListener('pointerdown', e => {
     e.stopPropagation();
+    if (boardTouches.size > 1) return;
     el.setPointerCapture(e.pointerId);
     startX = e.clientX;
     startY = e.clientY;
-    origX = card.x;
-    origY = card.y;
     moved = false;
+    group = getSubStackOf(card, null, 'down');
+    group.forEach(c => {
+      draggingIds.add(c.id);
+      c._dragX = c.x;
+      c._dragY = c.y;
+    });
+    group.forEach((c, i) => {
+      const ce = document.getElementById('card-' + c.id);
+      if (!ce) return;
+      ce.style.zIndex = String(9000 + i);
+      if (c.id !== card.id) ce.classList.add('stack-follow');
+    });
     el.classList.add('dragging');
   });
+
   el.addEventListener('pointermove', e => {
     if (!el.hasPointerCapture(e.pointerId)) return;
     if (boardTouches.size > 1) return;
     const dx = (e.clientX - startX) / state.pan.scale;
     const dy = (e.clientY - startY) / state.pan.scale;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
-    card.x = origX + dx;
-    card.y = origY + dy;
-    el.style.left = card.x + 'px';
-    el.style.top = card.y + 'px';
+    if (!moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) moved = true;
+    if (!moved) return;
+    for (const c of group) {
+      c.x = c._dragX + dx;
+      c.y = c._dragY + dy;
+      const ce = document.getElementById('card-' + c.id);
+      if (ce) {
+        ce.style.left = Math.round(c.x) + 'px';
+        ce.style.top = Math.round(c.y) + 'px';
+      }
+    }
   });
-  el.addEventListener('lostpointercapture', () => el.classList.remove('dragging'));
+
+  el.addEventListener('lostpointercapture', () => {
+    if (group.length) {
+      group.forEach(c => draggingIds.delete(c.id));
+      document.querySelectorAll('.card.stack-follow').forEach(n => n.classList.remove('stack-follow'));
+      el.classList.remove('dragging');
+    }
+  });
+
   el.addEventListener('pointerup', e => {
     if (!el.hasPointerCapture(e.pointerId)) return;
     el.releasePointerCapture(e.pointerId);
     el.classList.remove('dragging');
+    const grabbed = group.length ? group : [card];
+
     if (!moved) {
+      endDrag();
+      grabbed.forEach(renderCard);
       inspectCard(card);
       return;
     }
+
     const sellRect = document.getElementById('sell-zone').getBoundingClientRect();
-    if (e.clientX >= sellRect.left && e.clientX <= sellRect.right && e.clientY >= sellRect.top && e.clientY <= sellRect.bottom) {
+    const overSell = e.clientX >= sellRect.left && e.clientX <= sellRect.right &&
+      e.clientY >= sellRect.top && e.clientY <= sellRect.bottom;
+    if (overSell) {
       const def = CARD_DEFS[card.type];
       if (def.sell > 0 && def.cat !== 'enemy') {
         state.gold += def.sell;
+        AudioFX.play(520, 0.1, 'sine');
         removeCard(card.id);
-        showToast(`💰 ${def.name} 판매 (+${def.sell}🪙)`);
-        updateHUD();
+        showToast(grabbed.length > 1
+          ? `💰 ${def.name} 판매 (+${def.sell}🪙) · 스택은 맨 위 카드만 판매됩니다`
+          : `💰 ${def.name} 판매 (+${def.sell}🪙)`);
       } else {
         showToast('판매할 수 없는 카드입니다.');
       }
+      endDrag();
+      grabbed.forEach(c => { if (c.id !== card.id) renderCard(c); });
+      updateHUD();
+      saveGame();
       return;
     }
-    boardEl.appendChild(el);
-    for (const other of state.cards) {
-      if (other.id === card.id) continue;
-      if (Math.abs(other.x - card.x) < 46 && Math.abs(other.y - card.y) < 56) {
-        card.x = other.x;
-        card.y = other.y + 28;
-        renderCard(card);
-        AudioFX.play(260);
-        break;
-      }
+
+    const groupIds = grabbed.map(c => c.id);
+    const target = state.cards.find(o =>
+      !groupIds.includes(o.id) &&
+      Math.abs(o.x - card.x) < STACK_LINK_X &&
+      Math.abs(o.y - card.y) < STACK_LINK_Y
+    );
+    if (target) {
+      snapGroupUnder(grabbed, target);
+      AudioFX.play(300, 0.09, 'triangle');
     }
+    endDrag();
+    grabbed.forEach(renderCard);
+    updateHUD();
+    saveGame();
   });
 }
 
@@ -737,34 +1266,61 @@ function formatRecipeText(r) {
   return `${parts.join(' + ')} = ${CARD_DEFS[r.result].name}`;
 }
 
+function closeInspector() {
+  document.getElementById('inspector').style.display = 'none';
+  document.querySelectorAll('.card.selected').forEach(n => n.classList.remove('selected'));
+  document.querySelectorAll('.range-ring').forEach(n => n.remove());
+  selectedCardId = null;
+}
+
 function inspectCard(card) {
   document.querySelectorAll('.card.selected').forEach(n => n.classList.remove('selected'));
   document.querySelectorAll('.range-ring').forEach(n => n.remove());
+  selectedCardId = card.id;
   const el = document.getElementById('card-' + card.id);
   if (el) el.classList.add('selected');
 
   const def = CARD_DEFS[card.type];
-  if (card.type === 'archer') {
+  if (def.range && def.cat !== 'enemy') {
     const ring = document.createElement('div');
     ring.className = 'range-ring';
     ring.style.width = (def.range * 2) + 'px';
     ring.style.height = (def.range * 2) + 'px';
-    ring.style.left = (card.x + 52) + 'px';
-    ring.style.top = (card.y + 68) + 'px';
+    ring.style.left = (card.x + CARD_W / 2) + 'px';
+    ring.style.top = (card.y + CARD_H / 2) + 'px';
     boardEl.appendChild(ring);
   }
 
+  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
   const makeRecipes = MASTER_RECIPES.filter(r => r.result === card.type);
   const useRecipes = MASTER_RECIPES.filter(r => r.inputs[card.type]);
   const isKnownResult = state.discovered.has(card.type) || makeRecipes.some(r => state.unlockedRecipes.has(r.id));
 
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
     <strong>${def.icon} ${def.name}</strong>
-    <button class="btn" style="padding:2px 8px;min-height:26px" onclick="document.getElementById('inspector').style.display='none'">✕</button>
+    <button class="btn" style="padding:2px 8px;min-height:26px" onclick="closeInspector()">✕</button>
   </div>`;
+  html += `<div style="color:#d1d5db;line-height:1.45;margin-bottom:6px">${CARD_ROLE[card.type] || ''}</div>`;
+
+  const stats = [];
+  if (def.hp) stats.push(`❤️ ${Math.ceil(card.hp)}/${card.maxHp}`);
+  if (def.atk) stats.push(`⚔️ ${def.atk + (def.cat === 'unit' && hasSmithy ? 2 : 0)}`);
+  if (def.range) stats.push(`🎯 ${def.range}px`);
+  if (def.interval) stats.push(`⏱ ${def.interval}초`);
+  if (def.sell) stats.push(`🪙 ${def.sell}`);
+  if (stats.length) {
+    html += `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">${stats.map(s => `<span class="list-item" style="margin:0;padding:3px 8px;font-size:11px">${s}</span>`).join('')}</div>`;
+  }
+  if (def.cat === 'unit' && hasSmithy) {
+    html += `<div style="color:#6ee7b7;font-weight:700;margin-bottom:6px">⚒️ 대장간 버프 +2 적용 중</div>`;
+  }
+  if (BUILDING_EFFECT[card.type]) {
+    html += `<div style="color:#fbbf24;font-weight:700;margin-top:4px">🏰 건물 고유 효과</div>
+      <div style="color:#d1d5db;line-height:1.45">${BUILDING_EFFECT[card.type]}</div>`;
+  }
 
   if (makeRecipes.length > 0) {
-    html += `<div style="color:#fbbf24;font-weight:700;margin-top:4px">🔨 제작 레시피</div>`;
+    html += `<div style="color:#fbbf24;font-weight:700;margin-top:6px">🔨 제작 레시피</div>`;
     makeRecipes.forEach(r => {
       html += `<div>• ${isKnownResult ? formatRecipeText(r) : `? + ? = ${def.name}`}</div>`;
     });
@@ -811,6 +1367,8 @@ function openPackRewards(kind) {
     explore: ['iron_vein', 'wolf', 'goblin', 'wood', 'berry', 'recipe_bonus']
   };
   const pool = pools[kind];
+  const center = getCameraCenter();
+  let placed = 0;
   for (let i = 0; i < 3; i++) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick === 'recipe_bonus') {
@@ -824,9 +1382,13 @@ function openPackRewards(kind) {
         showToast('🪙 모든 레시피 보유 중! 중복 보너스 +3🪙');
       }
     } else {
-      spawnCard(pick);
+      const offset = (placed - 1) * 132;
+      const spot = findFreeSpot(center.x + offset, center.y + (placed === 1 ? 16 : 0));
+      spawnCard(pick, spot.x, spot.y);
+      placed++;
     }
   }
+  saveGame();
 }
 
 function smartSort() {
@@ -841,6 +1403,7 @@ function smartSort() {
     renderCard(c);
   });
   showToast('✨ 적·야수를 제외한 카드 정렬 완료');
+  saveGame();
 }
 
 function togglePause() {
@@ -862,24 +1425,29 @@ window.addEventListener('keydown', e => {
   }
 });
 
+function updateActButton() {
+  document.getElementById('act-btn').textContent = state.act === 1 ? '⛵ 2막 원정' : '🏝️ 1막 귀환';
+}
+
 function handleActSwitch() {
   if (state.actConfirmStep === 0) {
     state.actConfirmStep = 1;
     document.getElementById('act-btn').textContent = state.act === 1 ? '⚠️ 정말 2막 이동?' : '⚠️ 정말 1막 귀환?';
     setTimeout(() => {
       state.actConfirmStep = 0;
-      document.getElementById('act-btn').textContent = state.act === 1 ? '⛵ 2막 원정' : '🏝️ 1막 귀환';
+      updateActButton();
     }, 3500);
     return;
   }
   state.actConfirmStep = 0;
   state.act = state.act === 1 ? 2 : 1;
-  document.getElementById('act-btn').textContent = state.act === 1 ? '⛵ 2막 원정' : '🏝️ 1막 귀환';
+  updateActButton();
   showToast(state.act === 2 ? '⛵ 2막 군도로 원정을 떠났습니다!' : '🏝️ 1막 본섬으로 귀환했습니다.');
   if (state.act === 2 && !state.cards.some(c => c.type === 'kraken')) {
     spawnCard('kraken', BOARD_CENTER_X + 340, BOARD_CENTER_Y - 120);
   }
   updateHUD();
+  saveGame();
 }
 
 function updateHUD() {
@@ -897,6 +1465,7 @@ function updateHUD() {
   document.getElementById('food-need').textContent = foodNeed;
   document.getElementById('dex-count').textContent = `${state.discovered.size}/${Object.keys(CARD_DEFS).length}`;
   document.getElementById('free-pack-left').textContent = state.freePacksLeft;
+  updateBuffPill();
 
   QUESTS.forEach(q => {
     if (!state.completedQuests.has(q.id) && q.check(state)) {
@@ -905,6 +1474,18 @@ function updateHUD() {
       showToast(`🎯 퀘스트 달성: ${q.text} (+${q.reward}🪙)`);
     }
   });
+}
+
+function updateBuffPill() {
+  const parts = [];
+  if (state.cards.some(c => c.type === 'smithy' && c.hp > 0)) parts.push('⚒️ 공격력 +2');
+  const towers = state.cards.filter(c => c.type === 'watchtower' && c.hp > 0).length;
+  if (towers) parts.push(`🗼 감시탑 ${towers}`);
+  if (state.cards.some(c => c.type === 'depot' && c.hp > 0)) parts.push('🏚️ 자원 정리');
+  const el = document.getElementById('buff-pill');
+  if (!el) return;
+  el.textContent = parts.join(' · ');
+  el.classList.toggle('on', parts.length > 0);
 }
 
 function openModal(id) {
@@ -917,14 +1498,7 @@ function openModal(id) {
       </div>`;
     }).join('');
   } else if (id === 'dex-modal') {
-    document.getElementById('dex-list').innerHTML = Object.entries(CARD_DEFS).map(([k, d]) => {
-      const found = state.discovered.has(k);
-      return `<div class="dex-card ${found ? 'found' : ''}" data-cat="${d.cat}">
-        <div class="dex-card-top">${found ? CAT_LABEL[d.cat] : '미발견'}</div>
-        <div class="dex-card-icon">${found ? d.icon : '❓'}</div>
-        <div>${found ? d.name : '???'}</div>
-      </div>`;
-    }).join('');
+    renderDex();
   }
   document.getElementById(id).style.display = 'flex';
 }
@@ -938,6 +1512,7 @@ function closeModals() {
 function toggleNoAdsPass() {
   window.FrontierMonetization.noAdsPass = !window.FrontierMonetization.noAdsPass;
   showToast(window.FrontierMonetization.noAdsPass ? '👑 광고 제거 & 편의 패스 활성화!' : '패스가 비활성화되었습니다.');
+  saveGame();
 }
 
 function resolveNight() {
@@ -961,11 +1536,14 @@ function resolveNight() {
   state.day++;
   state.dayTimer = DAY_DURATION;
   if (state.day === 7 && state.act === 1 && !state.boss1Defeated && !state.cards.some(c => c.type === 'dragon')) {
-    spawnCard('dragon', BOARD_CENTER_X + 320, BOARD_CENTER_Y - 120);
+    const spot = findFreeSpot(BOARD_CENTER_X + 320, BOARD_CENTER_Y - 120);
+    spawnCard('dragon', spot.x, spot.y);
     showToast('🐉 1막 보스 [고대 화룡]이 출현했습니다!');
   } else if (state.day % 3 === 0) {
-    spawnCard('wolf', BOARD_CENTER_X + 300, BOARD_CENTER_Y + 40);
+    const spot = findFreeSpot(BOARD_CENTER_X + 300, BOARD_CENTER_Y + 40);
+    spawnCard('wolf', spot.x, spot.y);
   }
+  saveGame();
 }
 
 function showBossVictory(bossAct) {
@@ -989,7 +1567,7 @@ function checkTotalWipe() {
       <p style="font-size:13px;color:#d1d5db">새로운 개척지를 다시 시작하거나 보급 일꾼으로 재건할 수 있습니다.</p>
       <div style="display:flex;gap:8px;margin-top:12px">
         ${!state.reviveUsed ? `<button class="btn ad" style="flex:1;justify-content:center" onclick="reviveWorker()">🎬 광고 보고 일꾼 부활</button>` : ''}
-        <button class="btn danger" style="flex:1;justify-content:center" onclick="restartGame()">새 게임 시작</button>
+        <button class="btn danger" style="flex:1;justify-content:center" onclick="requestNewGame()">새 게임 시작</button>
       </div>
     `;
     modal.style.display = 'flex';
@@ -999,14 +1577,202 @@ function checkTotalWipe() {
 function reviveWorker() {
   window.FrontierMonetization.showRewarded('전멸 부활', () => {
     state.reviveUsed = true;
-    spawnCard('worker', BOARD_CENTER_X - 54, BOARD_CENTER_Y - 71);
+    const spot = findFreeSpot(BOARD_CENTER_X - 54, BOARD_CENTER_Y - 71);
+    spawnCard('worker', spot.x, spot.y);
     document.getElementById('event-modal').style.display = 'none';
+    saveGame();
   });
 }
 
 function restartGame() {
   window.FrontierMonetization.showInterstitial('worker_wipe_restart');
-  location.reload();
+  requestNewGame();
+}
+
+/* ── 도감(Cardopedia) ───────────────────────── */
+const DEX_CATS = ['unit', 'building', 'food', 'resource', 'gear', 'nature', 'mineral', 'enemy'];
+
+function dexSubtitle(d) {
+  if (d.cat === 'unit') return `${d.hp}❤️ ${d.atk}⚔️`;
+  if (d.cat === 'enemy') return `${d.hp}❤️ ${d.atk}⚔️`;
+  if (d.cat === 'building') return d.atk ? `${d.hp}❤️ ${d.atk}⚔️` : `${d.hp}❤️`;
+  if (d.harvest) return `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}`;
+  if (d.sell) return `🪙${d.sell}`;
+  return CAT_LABEL[d.cat];
+}
+
+function dexHint(k, d) {
+  const make = MASTER_RECIPES.find(r => r.result === k);
+  if (make) {
+    const parts = Object.entries(make.inputs).map(([ik, v]) => `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}×${v}`).join(' + ');
+    return `${parts} 조합으로 제작할 수 있습니다.`;
+  }
+  if (d.cat === 'enemy') return '탐험 팩이나 7일차 밤에 출현하는 적입니다.';
+  if (d.cat === 'nature' || d.cat === 'mineral') return '개척 팩에서 나오는 자연 카드입니다.';
+  return `${CAT_LABEL[d.cat]} 계열 카드입니다. 팩을 열어 발견해 보세요.`;
+}
+
+function recipeLine(r, hideTime = false) {
+  const parts = Object.entries(r.inputs)
+    .map(([ik, v]) => `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}×${v}`)
+    .join(' + ');
+  const out = `${CARD_DEFS[r.result].icon}${CARD_DEFS[r.result].name}${r.count > 1 ? ' ×' + r.count : ''}`;
+  const time = hideTime ? '' : `<br><span class="dtime">⏱ ${r.time}초${WEAPON_RESULTS.has(r.result) ? ' · 대장간 -30%' : ''}</span>`;
+  return `<div class="drecipe">${parts} <span class="arrow">→</span> ${out}${time}</div>`;
+}
+
+function dexFilterHtml() {
+  const items = [['all', '📖 전체']].concat(DEX_CATS.map(c => [c, `${CAT_ICON[c]} ${CAT_LABEL[c]}`]));
+  return items.map(([k, label]) =>
+    `<button class="dex-chip ${dexFilter === k ? 'active' : ''}" onclick="setDexFilter('${k}')">${label}</button>`
+  ).join('');
+}
+
+function setDexFilter(k) {
+  dexFilter = k;
+  renderDex();
+}
+
+function renderDex() {
+  const entries = Object.entries(CARD_DEFS).filter(([, d]) => dexFilter === 'all' || d.cat === dexFilter);
+  const foundTotal = Object.keys(CARD_DEFS).filter(k => state.discovered.has(k)).length;
+  document.getElementById('dex-count-label').textContent = `${foundTotal}/${Object.keys(CARD_DEFS).length}`;
+  document.getElementById('dex-filters').innerHTML = dexFilterHtml();
+  document.getElementById('dex-list').innerHTML = entries.map(([k, d]) => {
+    const found = state.discovered.has(k);
+    const cls = ['dex-card', found ? 'found' : '', dexSelected === k ? 'selected' : ''].join(' ');
+    return `<button class="${cls}" data-cat="${d.cat}" onclick="selectDexCard('${k}', this)">
+      <span class="dex-top">${found ? CAT_LABEL[d.cat] : '미발견'}</span>
+      <span class="dex-icon">${found ? d.icon : `<span class="dex-silhouette">${d.icon}</span><span class="dex-q">?</span>`}</span>
+      <span class="dex-name">${found ? d.name : '???'}</span>
+      <span class="dex-sub">${found ? dexSubtitle(d) : '???'}</span>
+    </button>`;
+  }).join('');
+  if (dexSelected && dexFilter !== 'all' && CARD_DEFS[dexSelected].cat !== dexFilter) dexSelected = null;
+  renderDexDetail(dexSelected);
+}
+
+function selectDexCard(k, btn) {
+  dexSelected = k;
+  document.querySelectorAll('.dex-card.selected').forEach(n => n.classList.remove('selected'));
+  if (btn) btn.classList.add('selected');
+  renderDexDetail(k);
+}
+
+function renderDexDetail(k) {
+  const box = document.getElementById('dex-detail');
+  if (!box) return;
+  if (!k) {
+    box.innerHTML = `<div class="dex-empty">카드를 누르면<br><b style="color:#fde68a">역할 · 스탯 · 레시피</b><br>상세 정보가 표시됩니다.</div>`;
+    return;
+  }
+  const d = CARD_DEFS[k];
+  const found = state.discovered.has(k);
+  if (!found) {
+    box.innerHTML = `
+      <div class="dhead" data-cat="${d.cat}">
+        <span class="dhead-icon"><span class="dex-silhouette">${d.icon}</span></span>
+        <div><strong>???</strong><small>${CAT_LABEL[d.cat]} · 미발견</small></div>
+      </div>
+      <div class="dsection"><h4>미발견 카드</h4><p>아직 발견하지 못한 카드입니다. 팩을 열거나 조합해 보세요.</p></div>
+      <div class="dsection"><h4>힌트</h4><p>${dexHint(k, d)}</p></div>`;
+    return;
+  }
+
+  const makes = MASTER_RECIPES.filter(r => r.result === k);
+  const uses = MASTER_RECIPES.filter(r => r.inputs[k]);
+  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
+  const stats = [];
+  const isUnit = d.cat === 'unit';
+  if (d.hp) stats.push(['❤️ 체력', d.hp]);
+  if (d.atk) stats.push(['⚔️ 공격력', d.atk + (isUnit && hasSmithy ? ' (+2)' : '')]);
+  if (d.range) stats.push(['🎯 사거리', d.range + 'px']);
+  if (d.interval) stats.push(['⏱ 간격', d.interval + '초']);
+  if (d.food) stats.push(['🍖 식량', '+' + d.food]);
+  if (d.foodNeed) stats.push(['🍖 소모', d.foodNeed + '/일']);
+  if (d.sell) stats.push(['🪙 판매', d.sell]);
+  if (d.harvest) stats.push(['⛏ 결과', `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}`]);
+  if (d.time) stats.push(['⏳ 채집', d.time + '초']);
+  if (d.drop) stats.push(['🎁 보상', `${CARD_DEFS[d.drop].icon}${CARD_DEFS[d.drop].name}`]);
+
+  let html = `
+    <div class="dhead" data-cat="${d.cat}">
+      <span class="dhead-icon">${d.icon}</span>
+      <div><strong>${d.name}</strong><small>${CAT_LABEL[d.cat]} · 발견 완료</small></div>
+    </div>
+    <div class="dsection"><h4>역할</h4><p>${CARD_ROLE[k] || ''}</p></div>`;
+
+  if (stats.length) {
+    html += `<div class="dsection"><h4>전투·기본 스탯</h4><div class="dstats">` +
+      stats.map(([label, v]) => `<div class="dstat"><span>${label}</span><b>${v}</b></div>`).join('') +
+      `</div></div>`;
+  }
+  if (BUILDING_EFFECT[k]) {
+    html += `<div class="dsection"><h4>🏰 건물 고유 효과</h4><p>${BUILDING_EFFECT[k]}</p></div>`;
+  }
+  if (makes.length) {
+    html += `<div class="dsection"><h4>🔨 제작 레시피</h4>${makes.map(r => recipeLine(r)).join('')}</div>`;
+  }
+  html += `<div class="dsection"><h4>🧩 활용 조합 (${uses.length})</h4>` +
+    (uses.length ? uses.map(r => recipeLine(r)).join('') : `<p>다른 조합의 재료로 쓰이지 않습니다.</p>`) +
+    `</div>`;
+  box.innerHTML = html;
+}
+
+/* ── 새 게임 / 확인 창 ───────────────────────── */
+function requestNewGame() {
+  showConfirm(
+    '🔄 새 게임 시작',
+    '지금까지의 개척지(카드·골드·도감·퀘스트)가 모두 사라지고 1막 1일차로 돌아갑니다. 계속할까요?',
+    startNewGame,
+    '🔄 새로 시작'
+  );
+}
+
+function startNewGame() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+  closeModals();
+  boardEl.innerHTML = '';
+  boardEl.classList.remove('dusk', 'night');
+  state = createInitialState();
+  nextId = 1;
+  selectedCardId = null;
+  dexSelected = null;
+  draggingIds.clear();
+  depotTimer = 0;
+  closeInspector();
+  document.getElementById('event-modal').style.display = 'none';
+  document.getElementById('pause-btn').textContent = '⏸️ 정지';
+  document.getElementById('pause-btn').classList.remove('paused');
+  document.getElementById('speed-btn').textContent = '▶️ 1x';
+  window.FrontierMonetization.noAdsPass = false;
+  updateActButton();
+  seedInitialBoard();
+  state.pan.scale = Math.min(1, viewportEl.clientWidth / 420);
+  centerOnCards();
+  updateHUD();
+  saveGame();
+  showToast('🔄 새로운 개척지를 시작합니다!');
+  AudioFX.play(660, 0.12, 'sine');
+}
+
+function showConfirm(title, message, onOk, okLabel = '확인') {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = message;
+  const ok = document.getElementById('confirm-ok-btn');
+  ok.textContent = okLabel;
+  confirmHandler = onOk;
+  ok.onclick = () => {
+    const fn = confirmHandler;
+    closeConfirm();
+    if (fn) fn();
+  };
+  document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+function closeConfirm() {
+  document.getElementById('confirm-modal').style.display = 'none';
+  confirmHandler = null;
 }
 
 let panPointer = null;
@@ -1098,15 +1864,18 @@ viewportEl.addEventListener('wheel', e => {
 }, { passive: false });
 
 setInterval(() => {
-  if (state.paused || document.getElementById('event-modal').style.display === 'flex') return;
+  if (state.paused) return;
+  if (document.getElementById('event-modal').style.display === 'flex') return;
+  if (document.getElementById('confirm-modal').style.display === 'flex') return;
   const dt = 0.2 * state.speed;
   state.dayTimer -= dt;
   if (state.dayTimer <= 0) resolveNight();
 
   document.querySelectorAll('.stack-badge').forEach(b => b.remove());
-  const stacks = getStacks();
+  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
+  const atkBuff = hasSmithy ? 2 : 0;
 
-  for (const stack of stacks) {
+  for (const stack of getStacks()) {
     const recipe = matchRecipe(stack);
     if (recipe) {
       const top = stack[0];
@@ -1114,7 +1883,8 @@ setInterval(() => {
       badge.className = 'stack-badge';
       badge.textContent = `🔨 ${CARD_DEFS[recipe.result].name}`;
       const topEl = document.getElementById('card-' + top.id);
-      top.progress += dt / recipe.time;
+      const craftSeconds = recipe.time * (hasSmithy && WEAPON_RESULTS.has(recipe.result) ? 0.7 : 1);
+      top.progress += dt / craftSeconds;
       renderCard(top);
       if (topEl) topEl.appendChild(badge);
       if (top.progress >= 1) {
@@ -1132,7 +1902,9 @@ setInterval(() => {
         const outCount = recipe.count || 1;
         for (let i = 0; i < outCount; i++) spawnCard(recipe.result, top.x + 28 * i, top.y + 20);
         AudioFX.play(520, 0.12, 'sine');
+        floatText(top.x + CARD_W / 2, top.y - 4, `✨ ${CARD_DEFS[recipe.result].name}`, '#fde68a', 13);
         showToast(`✨ ${CARD_DEFS[recipe.result].name} 완성!`);
+        saveGame();
       }
       continue;
     }
@@ -1146,70 +1918,89 @@ setInterval(() => {
       if (worker.progress >= 1) {
         worker.progress = 0;
         if (def.harvest === 'berry') state.harvestedBerry = true;
-        spawnCard(def.harvest, nature.x + 32, nature.y + 32);
+        const spot = findFreeSpot(nature.x + 120, nature.y + 6);
+        const out = spawnCard(def.harvest, spot.x, spot.y);
+        if (out) floatText(out.x + CARD_W / 2, out.y + 30, `+1 ${CARD_DEFS[def.harvest].name}`, '#86efac', 12);
       }
     }
   }
 
-  const units = state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit');
-  const enemies = state.cards.filter(c => CARD_DEFS[c.type].cat === 'enemy');
-  for (const u of units) {
+  const enemies = state.cards.filter(c => CARD_DEFS[c.type].cat === 'enemy' && c.hp > 0);
+  const allyTargets = state.cards.filter(c => (CARD_DEFS[c.type].cat === 'unit' || CARD_DEFS[c.type].cat === 'building') && c.hp > 0);
+
+  for (const u of state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit' && c.hp > 0)) {
     const uDef = CARD_DEFS[u.type];
-    const target = enemies.find(e => e.hp > 0 && Math.hypot(e.x - u.x, e.y - u.y) <= uDef.range);
-    if (target) {
-      u.atkCooldown -= dt;
-      if (u.atkCooldown <= 0) {
-        u.atkCooldown = 1.2;
-        target.hp -= uDef.atk;
-        AudioFX.play(140, 0.08, 'sawtooth');
-        renderCard(target);
-        if (target.hp <= 0) {
-          const eDef = CARD_DEFS[target.type];
-          if (eDef.drop) spawnCard(eDef.drop, target.x, target.y);
-          if (eDef.boss === 1) {
-            state.boss1Defeated = true;
-            window.FrontierMonetization.showInterstitial('act1_boss_defeated');
-            showBossVictory(1);
-          } else if (eDef.boss === 2) {
-            state.boss2Defeated = true;
-            showBossVictory(2);
-          }
-          removeCard(target.id);
-        }
-      }
+    const target = enemies.find(e => Math.hypot(e.x - u.x, e.y - u.y) <= uDef.range);
+    if (!target) continue;
+    u.atkCooldown -= dt;
+    if (u.atkCooldown <= 0) {
+      u.atkCooldown = 1.2;
+      dealDamage(target, uDef.atk + atkBuff, u);
     }
   }
+
+  for (const t of state.cards.filter(c => c.type === 'watchtower' && c.hp > 0)) {
+    const tDef = CARD_DEFS.watchtower;
+    const target = enemies.find(e => Math.hypot(e.x - t.x, e.y - t.y) <= tDef.range);
+    if (!target) continue;
+    t.atkCooldown -= dt;
+    if (t.atkCooldown <= 0) {
+      t.atkCooldown = tDef.interval;
+      dealDamage(target, tDef.atk, t, { laser: true, color: '#fbbf24', sound: 640 });
+    }
+  }
+
   for (const e of enemies) {
     if (e.hp <= 0) continue;
     const eDef = CARD_DEFS[e.type];
-    const target = units.find(u => u.hp > 0 && Math.hypot(u.x - e.x, u.y - e.y) <= eDef.range);
+    const target = allyTargets.find(a => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) <= eDef.range);
     if (target) {
       e.atkCooldown -= dt;
       if (e.atkCooldown <= 0) {
         e.atkCooldown = 1.4;
-        target.hp -= eDef.atk;
-        AudioFX.play(140, 0.08, 'sawtooth');
-        renderCard(target);
-        if (target.hp <= 0) {
-          removeCard(target.id);
-          checkTotalWipe();
-        }
+        dealDamage(target, eDef.atk, e, { color: '#fca5a5', sound: 110 });
       }
+    } else {
+      moveEnemyToward(e, eDef, allyTargets, dt);
     }
   }
 
+  tidyDepots(dt);
+  updateRangeRing();
   updateHUD();
 }, 200);
 
-spawnCard('worker', BOARD_CENTER_X - 54, BOARD_CENTER_Y - 20);
-spawnCard('tree', BOARD_CENTER_X - 190, BOARD_CENTER_Y - 120);
-spawnCard('rock', BOARD_CENTER_X + 82, BOARD_CENTER_Y - 120);
-spawnCard('bush', BOARD_CENTER_X - 54, BOARD_CENTER_Y - 180);
-spawnCard('berry', BOARD_CENTER_X - 180, BOARD_CENTER_Y + 60);
-spawnCard('berry', BOARD_CENTER_X + 72, BOARD_CENTER_Y + 60);
-state.pan.scale = Math.min(1, viewportEl.clientWidth / 420);
-centerOnCards();
-updateHUD();
+/* ── 시작 / 이어하기 ─────────────────────────── */
+function seedInitialBoard() {
+  spawnCard('worker', BOARD_CENTER_X - 54, BOARD_CENTER_Y - 20);
+  spawnCard('tree', BOARD_CENTER_X - 190, BOARD_CENTER_Y - 120);
+  spawnCard('rock', BOARD_CENTER_X + 82, BOARD_CENTER_Y - 120);
+  spawnCard('bush', BOARD_CENTER_X - 54, BOARD_CENTER_Y - 180);
+  spawnCard('berry', BOARD_CENTER_X - 180, BOARD_CENTER_Y + 60);
+  spawnCard('berry', BOARD_CENTER_X + 72, BOARD_CENTER_Y + 60);
+}
+
+function boot() {
+  const restored = loadGame();
+  if (restored) {
+    state.cards.forEach(renderCard);
+  } else {
+    seedInitialBoard();
+    state.pan.scale = Math.min(1, viewportEl.clientWidth / 420);
+    centerOnCards();
+  }
+  updateActButton();
+  applyBoardTransform();
+  updateHUD();
+  saveGame();
+}
+
+boot();
+setInterval(saveGame, 5000);
+window.addEventListener('pagehide', saveGame);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) saveGame();
+});
 </script>
 </body>
 </html>
