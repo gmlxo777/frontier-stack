@@ -172,22 +172,43 @@
       radial-gradient(circle at 50% 50%, #4b3828 0%, #261b12 100%);
   }
   #board {
+    --board-bg: #e5dcc5;
+    --grid-line: rgba(139,115,85,.12);
     position: absolute;
     width: 2600px;
     height: 1800px;
     transform-origin: 0 0;
     border: 14px solid #5c3d24;
     border-radius: 36px;
-    background-color: #e5dcc5;
+    background-color: var(--board-bg);
     background-image: radial-gradient(rgba(120,96,68,.12) 1px, transparent 0),
-      linear-gradient(to right, rgba(139,115,85,.12) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(139,115,85,.12) 1px, transparent 1px);
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     background-size: 24px 24px, 48px 48px, 48px 48px;
     box-shadow: 0 24px 60px rgba(0,0,0,.65), inset 0 0 80px rgba(139,115,85,.35);
-    transition: filter .8s ease;
+    transition: background-color .9s ease;
   }
-  #board.dusk { filter: sepia(.22) brightness(.92); }
-  #board.night { filter: brightness(.74) hue-rotate(-14deg) saturate(1.1); }
+  /* 해 질 녘이나 밤에는 카드 밝기를 건드리지 않고 보드 판 색만 아주 살짝 톤다운 */
+  #board-viewport.dusk #board { --board-bg: #e9d9bb; --grid-line: rgba(168,120,60,.17); }
+  #board-viewport.night #board { --board-bg: #d9d5c9; --grid-line: rgba(110,112,132,.18); }
+  /* 밤 분위기 비네트: 화면 가장자리에만 색을 앉혀 카드는 100% 선명하게 유지 */
+  .day-tint {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    opacity: 0;
+    background: transparent;
+    transition: opacity .9s ease, background .9s ease;
+  }
+  #board-viewport.dusk .day-tint {
+    opacity: 1;
+    background: radial-gradient(ellipse at 50% 46%, transparent 40%, rgba(180, 83, 9, 0.09) 64%, rgba(180, 83, 9, 0.28) 100%);
+  }
+  #board-viewport.night .day-tint {
+    opacity: 1;
+    background: radial-gradient(ellipse at center, transparent 48%, rgba(6, 11, 28, 0.72) 100%);
+  }
   .card {
     position: absolute;
     width: 108px;
@@ -235,8 +256,8 @@
   }
   .card-icon { font-size: 38px; line-height: 1; margin: 2px 0; text-align: center; }
   .card-footer { font-size: 10px; font-weight: 700; color: #4b5563; display: flex; justify-content: space-between; }
-  .progress-wrap { height: 6px; background: rgba(0,0,0,.16); border-radius: 99px; overflow: hidden; margin-top: 4px; }
-  .progress-bar { height: 100%; background: #d97706; }
+  .progress-wrap { height: 6px; background: rgba(0,0,0,.16); border-radius: 99px; overflow: hidden; margin-top: 4px; opacity: 0; transition: opacity .14s ease; }
+  .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #d97706); border-radius: 99px; transition: width .09s linear; will-change: width; }
   .stack-badge {
     position: absolute;
     top: -26px;
@@ -465,6 +486,7 @@
 
 <div id="board-viewport">
   <div id="board"></div>
+  <div id="day-tint" class="day-tint" aria-hidden="true"></div>
 </div>
 
 <div id="view-controls" role="group" aria-label="보드 화면 조작">
@@ -861,11 +883,39 @@ function renderCard(card) {
     <div class="card-body">
       <div class="card-icon">${def.icon}</div>
       <div class="card-footer"><span>${atkText}</span><span>${CAT_LABEL[def.cat]}</span></div>
-      <div class="progress-wrap" style="opacity:${card.progress > 0 ? 1 : 0}">
-        <div class="progress-bar" style="width:${Math.min(100, card.progress * 100)}%"></div>
+      <div class="progress-wrap" data-on="${card.progress > 0 ? 1 : 0}" style="opacity:${card.progress > 0 ? 1 : 0}">
+        <div class="progress-bar" style="width:${Math.max(0, Math.min(100, card.progress * 100))}%"></div>
       </div>
     </div>
   `;
+}
+
+/* 진행 게이지만 직접 갱신 (DOM 재생성 없이 CSS transition으로 매끄럽게) */
+function setProgressUI(card) {
+  const el = document.getElementById('card-' + card.id);
+  if (!el) return;
+  const wrap = el.querySelector('.progress-wrap');
+  const bar = el.querySelector('.progress-bar');
+  if (!wrap || !bar) return;
+  const on = card.progress > 0 ? '1' : '0';
+  if (wrap.dataset.on !== on) {
+    wrap.dataset.on = on;
+    wrap.style.opacity = on === '1' ? '1' : '0';
+  }
+  const pct = Math.round(Math.max(0, Math.min(100, card.progress * 100)) * 100) / 100;
+  if (bar._pct !== pct) {
+    bar._pct = pct;
+    bar.style.width = pct + '%';
+  }
+}
+
+/* 위치·z-index만 갱신 (내부 HTML 재생성 없이 이동) */
+function positionCard(card) {
+  const el = document.getElementById('card-' + card.id);
+  if (!el) { renderCard(card); return; }
+  if (!draggingIds.has(card.id)) el.style.zIndex = String(100 + Math.max(0, Math.round(card.y)));
+  el.style.left = Math.round(card.x) + 'px';
+  el.style.top = Math.round(card.y) + 'px';
 }
 
 /* ── 스택 ─────────────────────────────────────── */
@@ -1042,7 +1092,7 @@ function moveEnemyToward(enemy, eDef, targets, dt) {
   if (step <= 0) return;
   enemy.x = Math.max(30, Math.min(BOARD_W - 140, enemy.x + ((best.x - enemy.x) / bestDist) * step));
   enemy.y = Math.max(80, Math.min(BOARD_H - 170, enemy.y + ((best.y - enemy.y) / bestDist) * step));
-  renderCard(enemy);
+  positionCard(enemy);
 }
 
 function tidyDepots(dt) {
@@ -1299,6 +1349,11 @@ function bindCardEvents(el, card) {
       draggingIds.add(c.id);
       c._dragX = c.x;
       c._dragY = c.y;
+      /* 집어 드는 순간 진행 게이지를 즉시 비운다 (떼어낸 뒤 잔상 방지) */
+      if (c.progress) {
+        c.progress = 0;
+        setProgressUI(c);
+      }
     });
     group.forEach((c, i) => {
       const ce = document.getElementById('card-' + c.id);
@@ -1524,18 +1579,78 @@ function openPackRewards(kind) {
   saveGame();
 }
 
+/* 같은 종류끼리 한 묶음으로 28px씩 겹쳐 정렬 (종류별 슬롯 분리) */
 function smartSort() {
   const order = { unit: 1, building: 2, food: 3, resource: 4, gear: 5, nature: 6, mineral: 7 };
+  const COL_W = 128;          // 이웃 묶음과 수평으로 STACK_LINK_X(44) 이상 떨어져 엉뚱한 합체 방지
+  const GAP_Y = 64;           // 묶음 사이 세로 간격 (STACK_LINK_Y 54 초과)
+  const PER_STACK = 6;        // 한 묶음은 최대 6장, 넘으면 다음 슬롯으로
+  const MAX_COL_H = 760;
+
   const friendly = state.cards.filter(c => CARD_DEFS[c.type].cat !== 'enemy');
-  friendly.sort((a, b) => (order[CARD_DEFS[a.type].cat] || 9) - (order[CARD_DEFS[b.type].cat] || 9) || a.type.localeCompare(b.type));
-  friendly.forEach((c, idx) => {
-    const col = idx % 8;
-    const row = Math.floor(idx / 8);
-    c.x = BOARD_CENTER_X - 480 + col * 122;
-    c.y = BOARD_CENTER_Y - 240 + row * 156;
-    renderCard(c);
-  });
-  showToast('✨ 적·야수를 제외한 카드 정렬 완료');
+  const byType = new Map();
+  for (const c of friendly) {
+    if (!byType.has(c.type)) byType.set(c.type, []);
+    byType.get(c.type).push(c);
+  }
+  const types = [...byType.keys()].sort((a, b) =>
+    (order[CARD_DEFS[a].cat] || 9) - (order[CARD_DEFS[b].cat] || 9) ||
+    CARD_DEFS[a].name.localeCompare(CARD_DEFS[b].name, 'ko') ||
+    a.localeCompare(b)
+  );
+
+  /* 카테고리 순서 → 종류별 슬롯(최대 6장) 목록 */
+  const slots = [];
+  for (const type of types) {
+    const cards = byType.get(type).sort((a, b) => a.y - b.y || a.x - b.x || a.id - b.id);
+    for (let i = 0; i < cards.length; i += PER_STACK) {
+      slots.push({ cards: cards.slice(i, i + PER_STACK) });
+    }
+  }
+  if (!slots.length) {
+    showToast('✨ 정렬할 카드가 없습니다 (적·야수 제외)');
+    return;
+  }
+
+  /* 슬롯을 위에서 아래로 채우다가 열이 길어지면 다음 열로 */
+  let col = 0;
+  let cursorY = 0;
+  const colHeights = [];
+  for (const slot of slots) {
+    const blockH = (slot.cards.length - 1) * STACK_STEP + CARD_H;
+    if (cursorY > 0 && cursorY + blockH > MAX_COL_H) { col++; cursorY = 0; }
+    slot.col = col;
+    slot.top = cursorY;
+    cursorY += blockH + GAP_Y;
+    colHeights[col] = Math.max(colHeights[col] || 0, cursorY - GAP_Y);
+  }
+
+  const cols = col + 1;
+  const width = (cols - 1) * COL_W + CARD_W;
+  const height = Math.max(...colHeights, CARD_H);
+  /* 지금 화면에 보이는 위치를 기준으로 묶음을 펼쳐, 정렬 후 결과가 바로 보이게 */
+  const focus = getCameraCenter();
+  const cx = focus.x + CARD_W / 2;
+  const cy = focus.y + CARD_H / 2;
+  let startX = Math.round(cx - width / 2);
+  let startY = Math.round(cy - height / 2);
+  startX = Math.max(40, Math.min(BOARD_W - width - 40, startX));
+  startY = Math.max(140, Math.min(BOARD_H - height - 80, startY));
+
+  for (const slot of slots) {
+    const x = Math.round(startX + slot.col * COL_W);
+    slot.cards.forEach((c, i) => {
+      const y = Math.round(startY + slot.top + i * STACK_STEP);
+      c.progress = 0;
+      if (c.x === x && c.y === y) {
+        positionCard(c);
+      } else {
+        moveCardTo(c, x, y);
+      }
+      setProgressUI(c);
+    });
+  }
+  showToast('✨ 같은 종류끼리 겹쳐 정렬 완료 (적·야수 제외)');
   saveGame();
 }
 
@@ -1665,8 +1780,8 @@ function updateHUD() {
   const percent = (ratio * 100).toFixed(1);
   document.getElementById('day-gauge-fill').style.width = percent + '%';
   document.getElementById('day-progress').setAttribute('aria-valuenow', percent);
-  boardEl.classList.toggle('dusk', ratio >= 0.65 && ratio < 0.85);
-  boardEl.classList.toggle('night', ratio >= 0.85);
+  viewportEl.classList.toggle('dusk', ratio >= 0.65 && ratio < 0.85);
+  viewportEl.classList.toggle('night', ratio >= 0.85);
   document.getElementById('gold-val').textContent = state.gold;
   const foodHave = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].food || 0), 0);
   const foodNeed = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].foodNeed || 0), 0);
@@ -1967,6 +2082,7 @@ function startNewGame() {
   closeModals();
   boardEl.innerHTML = '';
   boardEl.classList.remove('dusk', 'night');
+  viewportEl.classList.remove('dusk', 'night');
   state = createInitialState();
   nextId = 1;
   selectedCardId = null;
@@ -2097,19 +2213,17 @@ viewportEl.addEventListener('wheel', e => {
   zoomBoard(-e.deltaY * 0.0008, e.clientX, e.clientY);
 }, { passive: false });
 
-setInterval(() => {
-  if (state.paused) return;
-  if (document.getElementById('event-modal').style.display === 'flex') return;
-  if (document.getElementById('confirm-modal').style.display === 'flex') return;
-  const dt = 0.2 * state.speed;
+function simulateGame(dt) {
   state.dayTimer -= dt;
   if (state.dayTimer <= 0) resolveNight();
 
-  document.querySelectorAll('.stack-badge').forEach(b => b.remove());
+  const activeProgress = new Set();
+  const wantedBadges = new Map();
   const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
   const atkBuff = hasSmithy ? 2 : 0;
 
   for (const stack of getStacks()) {
+    if (stack.some(c => draggingIds.has(c.id))) continue;
     const recipe = matchRecipe(stack);
     if (recipe) {
       const top = stack[0];
@@ -2117,21 +2231,19 @@ setInterval(() => {
         const bossDef = CARD_DEFS[recipe.result];
         if (state.cards.some(c => c.type === recipe.result && c.hp > 0)) {
           top.progress = 0;
-          renderCard(top);
-          attachBadge(top, `${bossDef.icon} ${bossDef.name} 이미 강림`);
+          setProgressUI(top);
+          wantedBadges.set(top.id, `${bossDef.icon} ${bossDef.name} 이미 강림`);
           continue;
         }
       }
-      const badge = document.createElement('div');
-      badge.className = 'stack-badge';
-      badge.textContent = `🔨 ${CARD_DEFS[recipe.result].name}`;
-      const topEl = document.getElementById('card-' + top.id);
+      wantedBadges.set(top.id, `🔨 ${CARD_DEFS[recipe.result].name}`);
       const craftSeconds = recipe.time * (hasSmithy && WEAPON_RESULTS.has(recipe.result) ? 0.7 : 1);
       top.progress += dt / craftSeconds;
-      renderCard(top);
-      if (topEl) topEl.appendChild(badge);
+      activeProgress.add(top.id);
+      setProgressUI(top);
       if (top.progress >= 1) {
         top.progress = 0;
+        setProgressUI(top);
         const need = { ...recipe.inputs };
         for (const c of [...stack]) {
           if (need[c.type] > 0) {
@@ -2166,9 +2278,11 @@ setInterval(() => {
     if (worker && nature) {
       const def = CARD_DEFS[nature.type];
       worker.progress += dt / def.time;
-      renderCard(worker);
+      activeProgress.add(worker.id);
+      setProgressUI(worker);
       if (worker.progress >= 1) {
         worker.progress = 0;
+        setProgressUI(worker);
         if (def.harvest === 'berry') state.harvestedBerry = true;
         const spot = findFreeSpot(nature.x + 120, nature.y + 6);
         const out = spawnCard(def.harvest, spot.x, spot.y);
@@ -2230,9 +2344,68 @@ setInterval(() => {
   }
 
   tidyDepots(dt);
-  updateRangeRing();
-  updateHUD();
-}, 200);
+
+  /* 이번 프레임에 실제로 진행 중이 아닌 카드의 게이지는 즉시 0으로 비운다 */
+  for (const c of state.cards) {
+    if (c.progress > 0 && !activeProgress.has(c.id)) {
+      c.progress = 0;
+      setProgressUI(c);
+    }
+  }
+  syncStackBadges(wantedBadges);
+}
+
+/* 조합 배지를 매 프레임 새로 만들지 않고 필요한 것만 유지 */
+const stackBadgeEls = new Map();
+function syncStackBadges(wanted) {
+  for (const [id, rec] of stackBadgeEls) {
+    if (wanted.has(id)) continue;
+    rec.el.remove();
+    stackBadgeEls.delete(id);
+  }
+  for (const [id, text] of wanted) {
+    let rec = stackBadgeEls.get(id);
+    if (rec && !rec.el.isConnected) { rec = null; stackBadgeEls.delete(id); }
+    if (!rec) {
+      const host = document.getElementById('card-' + id);
+      if (!host) continue;
+      const el = document.createElement('div');
+      el.className = 'stack-badge';
+      el.textContent = text;
+      host.appendChild(el);
+      stackBadgeEls.set(id, { el, text });
+    } else if (rec.text !== text) {
+      rec.text = text;
+      rec.el.textContent = text;
+    }
+  }
+}
+
+/* ── 메인 루프: requestAnimationFrame 기반 매끄러운 60fps 진행 ── */
+let lastFrameTs = 0;
+let uiAccum = 0;
+
+function gameFrame(ts) {
+  requestAnimationFrame(gameFrame);
+  const now = typeof ts === 'number' ? ts : performance.now();
+  let frameDt = lastFrameTs ? (now - lastFrameTs) / 1000 : 0;
+  lastFrameTs = now;
+  if (!Number.isFinite(frameDt) || frameDt <= 0) return;
+  if (frameDt > 0.1) frameDt = 0.1; /* 탭 복귀·긴 딜레이 시 시간 폭주 방지 */
+  if (state.paused) return;
+  if (document.getElementById('event-modal').style.display === 'flex') return;
+  if (document.getElementById('confirm-modal').style.display === 'flex') return;
+
+  simulateGame(frameDt * state.speed);
+
+  uiAccum += frameDt;
+  if (uiAccum >= 0.1) {
+    uiAccum = 0;
+    updateRangeRing();
+    updateHUD();
+  }
+}
+requestAnimationFrame(gameFrame);
 
 /* ── 시작 / 이어하기 ─────────────────────────── */
 function seedInitialBoard() {
