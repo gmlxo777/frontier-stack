@@ -218,6 +218,20 @@
     pointer-events: none;
     transform: translate(-50%, -50%);
   }
+  #view-controls {
+    position: fixed;
+    right: 14px;
+    bottom: calc(86px + var(--safe-bottom));
+    display: grid;
+    gap: 6px;
+    justify-items: end;
+    z-index: 95;
+  }
+  #view-controls .btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
   #sell-zone {
     position: fixed;
     right: 14px;
@@ -334,6 +348,13 @@
   <div id="board"></div>
 </div>
 
+<div id="view-controls" role="group" aria-label="보드 화면 조작">
+  <div>
+    <button class="btn" aria-label="축소" onclick="zoomBoard(-0.15)">−</button>
+    <button class="btn" aria-label="확대" onclick="zoomBoard(0.15)">+</button>
+  </div>
+  <button class="btn" onclick="centerOnCards()">카드 중심</button>
+</div>
 <div id="inspector"></div>
 <div id="sell-zone">💰 카드 판매<br><span style="font-size:10px;opacity:0.8">여기로 드래그</span></div>
 <div id="toast"></div>
@@ -641,6 +662,7 @@ function bindCardEvents(el, card) {
       }
       return;
     }
+    boardEl.appendChild(el);
     for (const other of state.cards) {
       if (other.id === card.id) continue;
       if (Math.abs(other.x - card.x) < 46 && Math.abs(other.y - card.y) < 56) {
@@ -918,13 +940,52 @@ window.addEventListener('pointermove', e => {
   if (!isPanning) return;
   state.pan.x = e.clientX - panStart.x;
   state.pan.y = e.clientY - panStart.y;
-  boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+  applyBoardTransform();
 });
 window.addEventListener('pointerup', () => { isPanning = false; });
+function zoomBoard(amount, x = viewportEl.clientWidth / 2, y = viewportEl.clientHeight / 2) {
+  const pan = state.pan;
+  const scale = Math.max(0.55, Math.min(1.6, pan.scale + amount));
+  const ratio = scale / pan.scale;
+  pan.x = x - (x - pan.x) * ratio;
+  pan.y = y - (y - pan.y) * ratio;
+  pan.scale = scale;
+  applyBoardTransform();
+}
+
+function centerOnCards() {
+  if (state.cards.length === 0) return;
+
+  const pan = state.pan;
+  const width = viewportEl.clientWidth;
+  const height = viewportEl.clientHeight;
+  const top = Math.max(
+    document.getElementById('hud').getBoundingClientRect().bottom,
+    document.getElementById('pack-bar').getBoundingClientRect().bottom
+  );
+  const visible = state.cards.filter(card => {
+    const x = card.x * pan.scale + pan.x;
+    const y = card.y * pan.scale + pan.y;
+    return x < width && x + 104 * pan.scale > 0 && y < height && y + 136 * pan.scale > top;
+  });
+  const cards = visible.length ? visible : state.cards;
+  const left = Math.min(...cards.map(card => card.x));
+  const right = Math.max(...cards.map(card => card.x + 104));
+  const upper = Math.min(...cards.map(card => card.y));
+  const lower = Math.max(...cards.map(card => card.y + 136));
+  pan.x = width / 2 - (left + right) / 2 * pan.scale;
+  pan.y = (top + height) / 2 - (upper + lower) / 2 * pan.scale;
+  applyBoardTransform();
+}
+
+function applyBoardTransform() {
+  const { x, y, scale } = state.pan;
+  boardEl.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+}
+
 viewportEl.addEventListener('wheel', e => {
   e.preventDefault();
-  state.pan.scale = Math.max(0.55, Math.min(1.6, state.pan.scale - e.deltaY * 0.0008));
-  boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+  zoomBoard(-e.deltaY * 0.0008, e.clientX, e.clientY);
 }, { passive: false });
 
 setInterval(() => {
@@ -1026,7 +1087,7 @@ setInterval(() => {
   updateHUD();
 }, 200);
 
-boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+applyBoardTransform();
 spawnCard('worker', 720, 460);
 spawnCard('tree', 600, 360);
 spawnCard('rock', 860, 360);
