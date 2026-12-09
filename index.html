@@ -72,6 +72,11 @@
     gap: 5px;
     white-space: nowrap;
   }
+  #day-progress {
+    width: 62px;
+    height: 8px;
+    accent-color: var(--gold);
+  }
   .btn {
     background: var(--panel-light);
     color: var(--text);
@@ -301,7 +306,7 @@
 
 <div id="hud">
   <div class="hud-group">
-    <div class="stat-pill">🗓️ <span id="day-label">1막 · 1일차</span> (<span id="time-label">90s</span>)</div>
+    <div class="stat-pill">🗓️ <span id="day-label">1막 · 1일차</span> <progress id="day-progress" aria-label="하루 남은 시간" max="90" value="90"></progress></div>
     <div class="stat-pill" style="color:var(--gold)">🪙 <span id="gold-val">15</span></div>
     <div class="stat-pill" style="color:var(--food)">🍖 <span id="food-val">0</span> / <span id="food-need">2</span></div>
     <div class="stat-pill">📖 <span id="dex-count">0/0</span></div>
@@ -785,7 +790,7 @@ function handleActSwitch() {
 
 function updateHUD() {
   document.getElementById('day-label').textContent = `${state.act}막 · ${state.day}일차`;
-  document.getElementById('time-label').textContent = `${Math.ceil(state.dayTimer)}s`;
+  document.getElementById('day-progress').value = Math.max(0, state.dayTimer);
   document.getElementById('gold-val').textContent = state.gold;
   const foodHave = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].food || 0), 0);
   const foodNeed = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].foodNeed || 0), 0);
