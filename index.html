@@ -1036,15 +1036,15 @@ const CARD_DEFS = {
   rock:        { name: '바위', icon: '🪨', cat: 'mineral', harvest: 'stone', time: 4, sell: 0, maxUses: 5 },
   bush:        { name: '열매 덤불', icon: '🫐', cat: 'nature', harvest: 'berry', time: 3, sell: 0, maxUses: 4 },
   iron_vein:   { name: '철광맥', icon: '🪨', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0, maxUses: 4 },
-  campfire:    { name: '모닥불', icon: '🔥', cat: 'building', hp: 25, sell: 2 },
-  hut:         { name: '오두막', icon: '🛖', cat: 'building', hp: 42, sell: 4 },
-  depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', hp: 46, sell: 5 },
-  farm:        { name: '밭', icon: '🌾', cat: 'building', hp: 34, sell: 4 },
-  watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', hp: 40, atk: 4, range: 280, interval: 1.4, sell: 5 },
-  smithy:      { name: '대장간', icon: '⚒️', cat: 'building', hp: 48, sell: 6 },
-  dragon_altar:      { name: '화룡의 제단', icon: '🛕', cat: 'building', hp: 60, sell: 0 },
+  campfire:    { name: '모닥불', icon: '🔥', cat: 'building', sell: 2 },
+  hut:         { name: '오두막', icon: '🛖', cat: 'building', sell: 4 },
+  depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', sell: 5 },
+  farm:        { name: '밭', icon: '🌾', cat: 'building', sell: 4 },
+  watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', atk: 4, range: 280, interval: 1.4, sell: 5 },
+  smithy:      { name: '대장간', icon: '⚒️', cat: 'building', sell: 6 },
+  dragon_altar:      { name: '화룡의 제단', icon: '🛕', cat: 'building', sell: 0 },
   dragon_seal:       { name: '용의 인장', icon: '🧿', cat: 'gear', sell: 0 },
-  abyss_lighthouse:  { name: '유령 등대', icon: '🕯️', cat: 'building', hp: 60, sell: 0, act: 2 },
+  abyss_lighthouse:  { name: '유령 등대', icon: '🕯️', cat: 'building', sell: 0, act: 2 },
   cursed_compass:    { name: '저주받은 나침반', icon: '🧭', cat: 'gear', sell: 0, act: 2 },
   wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 18, atk: 4, range: 65, drop: 'raw_meat' },
   goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 65, drop: 'iron_ore' },
@@ -1054,9 +1054,9 @@ const CARD_DEFS = {
   /* ── 1막 확장: 가공 자원 & 생산 건물 ── */
   plank:       { name: '판자', icon: '🟫', cat: 'resource', sell: 2 },
   brick:       { name: '벽돌', icon: '🧱', cat: 'resource', sell: 2 },
-  sawmill:     { name: '제재소', icon: '🪚', cat: 'building', hp: 40, sell: 5, produce: { type: 'wood', time: 6 } },
-  quarry:      { name: '채석장', icon: '⛰️', cat: 'building', hp: 40, sell: 5, produce: { type: 'stone', time: 7, rare: { type: 'iron_ore', chance: 0.2 } } },
-  market:      { name: '시장', icon: '🏪', cat: 'building', hp: 38, sell: 5, market: true },
+  sawmill:     { name: '제재소', icon: '🪚', cat: 'building', sell: 5, produce: { type: 'wood', time: 6 } },
+  quarry:      { name: '채석장', icon: '⛰️', cat: 'building', sell: 5, produce: { type: 'stone', time: 7, rare: { type: 'iron_ore', chance: 0.2 } } },
+  market:      { name: '시장', icon: '🏪', cat: 'building', sell: 5, market: true },
 
   /* ── 1막 확장: 농사 & 요리 ── */
   apple:       { name: '사과', icon: '🍎', cat: 'food', food: 2, sell: 1 },
@@ -2038,7 +2038,7 @@ function inspectCard(card) {
     boardEl.appendChild(ring);
   }
 
-  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
+  const hasSmithy = state.cards.some(c => c.type === 'smithy');
   const makeRecipes = MASTER_RECIPES.filter(r => r.result === card.type);
   const useRecipes = MASTER_RECIPES.filter(r => r.inputs[card.type]);
   const isKnownResult = state.discovered.has(card.type) || makeRecipes.some(r => state.unlockedRecipes.has(r.id));
@@ -2398,8 +2398,8 @@ function updateHUD() {
 
 function updateBuffPill() {
   const parts = [];
-  if (state.cards.some(c => c.type === 'smithy' && c.hp > 0)) parts.push('⚒️ 공격+2');
-  const towers = state.cards.filter(c => c.type === 'watchtower' && c.hp > 0).length;
+  if (state.cards.some(c => c.type === 'smithy')) parts.push('⚒️ 공격+2');
+  const towers = state.cards.filter(c => c.type === 'watchtower').length;
   if (towers) parts.push(`🗼 감시탑 ${towers}`);
   if (state.cards.some(c => c.type === 'depot' && c.hp > 0)) parts.push('🏚️ 창고');
   if (state.cards.some(c => c.type === 'market' && c.hp > 0)) parts.push('🏪 판매×2');
@@ -2539,7 +2539,7 @@ function dexSubtitle(d) {
   if (d.harvest) return `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}×${d.maxUses}`;
   if (d.cat === 'unit') return `${d.hp}❤️ ${d.atk}⚔️`;
   if (d.cat === 'enemy') return `${d.hp}❤️ ${d.atk}⚔️`;
-  if (d.cat === 'building') return d.atk ? `${d.hp}❤️ ${d.atk}⚔️` : `${d.hp}❤️`;
+  if (d.cat === 'building') return d.atk ? `${d.atk}⚔️` : (d.market ? '💰×2' : '건물');
   if (d.sell) return `🪙${d.sell}`;
   return CAT_LABEL[d.cat];
 }
@@ -2634,7 +2634,7 @@ function renderDexDetail(k) {
 
   const makes = MASTER_RECIPES.filter(r => r.result === k);
   const uses = MASTER_RECIPES.filter(r => r.inputs[k]);
-  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
+  const hasSmithy = state.cards.some(c => c.type === 'smithy');
   const stats = [];
   const isUnit = d.cat === 'unit';
   if (d.hp) stats.push(['❤️ 체력', d.hp]);
@@ -2837,7 +2837,7 @@ function simulateGame(dt) {
   const activeProgress = new Set();
   const wantedBadges = new Map();
   const busyEnemies = new Set();
-  const hasSmithy = state.cards.some(c => c.type === 'smithy' && c.hp > 0);
+  const hasSmithy = state.cards.some(c => c.type === 'smithy');
   const atkBuff = hasSmithy ? 2 : 0;
 
   for (const stack of getStacks()) {
@@ -2845,25 +2845,26 @@ function simulateGame(dt) {
     const recipe = matchRecipe(stack);
     if (recipe) {
       const top = stack[0];
+      const front = stack[stack.length - 1];
       /* 조합 중인 적(늑대 길들이기 등)은 전투 AI를 멈춘다 */
       stack.forEach(c => { if (CARD_DEFS[c.type].cat === 'enemy') busyEnemies.add(c.id); });
       if (recipe.summonBoss) {
         const bossDef = CARD_DEFS[recipe.result];
         if (state.cards.some(c => c.type === recipe.result && c.hp > 0)) {
-          top.progress = 0;
-          setProgressUI(top);
+          front.progress = 0;
+          setProgressUI(front);
           wantedBadges.set(top.id, `${bossDef.icon} ${bossDef.name} 이미 강림`);
           continue;
         }
       }
       wantedBadges.set(top.id, `🔨 ${recipe.label || CARD_DEFS[recipe.result].name}`);
       const craftSeconds = recipe.time * (hasSmithy && WEAPON_RESULTS.has(recipe.result) ? 0.7 : 1);
-      top.progress += dt / craftSeconds;
-      activeProgress.add(top.id);
-      setProgressUI(top);
-      if (top.progress >= 1) {
-        top.progress = 0;
-        setProgressUI(top);
+      front.progress += dt / craftSeconds;
+      activeProgress.add(front.id);
+      setProgressUI(front);
+      if (front.progress >= 1) {
+        front.progress = 0;
+        setProgressUI(front);
         consumeRecipe(stack, recipe);
         state.unlockedRecipes.add(recipe.id);
         if (recipe.summonBoss) {
@@ -3016,7 +3017,7 @@ function simulateGame(dt) {
   }
 
   const enemies = state.cards.filter(c => CARD_DEFS[c.type].cat === 'enemy' && c.hp > 0);
-  const allyTargets = state.cards.filter(c => (CARD_DEFS[c.type].cat === 'unit' || CARD_DEFS[c.type].cat === 'building') && c.hp > 0);
+  const allyTargets = state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit' && c.hp > 0);
 
   for (const u of state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit' && c.hp > 0)) {
     const uDef = CARD_DEFS[u.type];
@@ -3029,7 +3030,7 @@ function simulateGame(dt) {
     }
   }
 
-  for (const t of state.cards.filter(c => c.type === 'watchtower' && c.hp > 0)) {
+  for (const t of state.cards.filter(c => c.type === 'watchtower')) {
     const tDef = CARD_DEFS.watchtower;
     const target = enemies.find(e => Math.hypot(e.x - t.x, e.y - t.y) <= tDef.range);
     if (!target) continue;
