@@ -593,6 +593,11 @@ const STACK_LINK_X = 44;
 const STACK_LINK_Y = 54;
 const STACK_STEP = 28;
 const AGGRO_RANGE = 700;
+/* 근접(range < 150)은 카드가 실제로 맞닿을 때만 교전하고, 원거리는 기존 사거리 사격을 유지한다 */
+const RANGED_RANGE_MIN = 150;
+const MELEE_CONTACT_RANGE = 48;
+const MELEE_STOP_RATIO = 0.6;
+const MELEE_STOP_MAX = 28;
 const SAVE_KEY = 'frontier_stack_save_v1';
 const WEAPON_RESULTS = new Set(['spear', 'bow', 'sword', 'axe', 'pickaxe']);
 const TIDY_ORDER = ['wood', 'plank', 'stone', 'brick', 'iron_ore', 'iron_bar', 'berry', 'apple', 'carrot', 'raw_meat', 'meat', 'bread', 'fruit_salad', 'stew', 'bone', 'key'];
@@ -613,7 +618,7 @@ function isExpeditionCard(card) {
 
 const CARD_ROLE = {
   worker: '채집과 제작의 중심 일꾼. 자연·광물 카드 옆에 두면 자원을 캐고, 건물·장비·병력 조합의 인력으로 소모됩니다. 밤마다 식량 2를 먹습니다.',
-  spearman: '창으로 가까운 적을 찌르는 근접 병력. 사거리 75 안의 적을 1.2초마다 공격합니다.',
+  spearman: '창으로 가까운 적을 찌르는 근접 병력. 적 카드에 바짝 붙여 겹치면 1.2초마다 공격합니다.',
   archer: '사거리 240의 원거리 저격수. 적이 다가오기 전에 먼저 쏩니다.',
   knight: '체력 48의 최전선 방패. 적의 공격을 가장 오래 버팁니다.',
   wood: '기본 건축 자원. 나무 카드 옆에 일꾼을 붙이면 채집됩니다.',
@@ -663,6 +668,7 @@ const CARD_ROLE = {
   baby: '오두막에서 태어난 아기. 10초마다 태어나며, 25초 뒤 자동으로 일꾼으로 성장합니다 (진행 게이지 표시). 부모 일꾼은 그대로 남습니다.',
   bone: '해골을 처치하면 나오는 뼈. 야생 늑대와 조합하면 강아지를 길들입니다.',
   dog: '길들여진 강아지. 사거리 안의 적을 자동으로 물어뜯는 아군 전투 유닛입니다.',
+  rat: '초반에 자주 출몰하는 약한 들쥐. 일꾼 혼자서도 충분히 상대할 수 있습니다.',
   rabbit: '비선공 약한 동물. 다가오면 도망가며, 잡으면 생고기를 남깁니다.',
   slime: '초반 약한 적. 느리게 다가와 아군을 공격합니다.',
   skeleton: '중반 적. 쓰러지면 뼈를 남기고, 그 뼈로 강아지를 길들일 수 있습니다.',
@@ -1018,10 +1024,10 @@ function cardArt(type) {
 const CAT_ICON = { unit: '🧑', building: '🏠', resource: '🪵', food: '🍖', gear: '⚔️', enemy: '👺', nature: '🌲', mineral: '⛏️' };
 
 const CARD_DEFS = {
-  worker:      { name: '일꾼', icon: '🧑', cat: 'unit', hp: 20, atk: 3, range: 65, sell: 0, foodNeed: 2 },
-  spearman:    { name: '창병', icon: '💂', cat: 'unit', hp: 32, atk: 6, range: 75, sell: 4, foodNeed: 2 },
+  worker:      { name: '일꾼', icon: '🧑', cat: 'unit', hp: 20, atk: 3, range: 48, sell: 0, foodNeed: 2 },
+  spearman:    { name: '창병', icon: '💂', cat: 'unit', hp: 32, atk: 6, range: 48, sell: 4, foodNeed: 2 },
   archer:      { name: '궁수', icon: '🏹', cat: 'unit', hp: 22, atk: 5, range: 240, sell: 4, foodNeed: 2 },
-  knight:      { name: '기사', icon: '🛡️', cat: 'unit', hp: 48, atk: 9, range: 75, sell: 7, foodNeed: 3 },
+  knight:      { name: '기사', icon: '🛡️', cat: 'unit', hp: 48, atk: 9, range: 48, sell: 7, foodNeed: 3 },
   wood:        { name: '통나무', icon: '🪵', cat: 'resource', sell: 1 },
   stone:       { name: '돌', icon: '🪨', cat: 'resource', sell: 1 },
   iron_ore:    { name: '철광석', icon: '⛓️', cat: 'resource', sell: 2 },
@@ -1046,10 +1052,10 @@ const CARD_DEFS = {
   dragon_seal:       { name: '용의 인장', icon: '🧿', cat: 'gear', sell: 0 },
   abyss_lighthouse:  { name: '유령 등대', icon: '🕯️', cat: 'building', sell: 0, act: 2 },
   cursed_compass:    { name: '저주받은 나침반', icon: '🧭', cat: 'gear', sell: 0, act: 2 },
-  wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 18, atk: 4, range: 65, drop: 'raw_meat' },
-  goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 65, drop: 'iron_ore' },
-  dragon:      { name: '고대 화룡', icon: '🐉', cat: 'enemy', hp: 110, atk: 12, range: 90, drop: 'sword', boss: 1 },
-  ghost_captain: { name: '유령 선장', icon: '🏴‍☠️', cat: 'enemy', hp: 160, atk: 15, range: 100, drop: 'knight', boss: 2, act: 2 },
+  wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 14, atk: 2, range: 48, drop: 'raw_meat' },
+  goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 48, drop: 'iron_ore' },
+  dragon:      { name: '고대 화룡', icon: '🐉', cat: 'enemy', hp: 110, atk: 12, range: 48, drop: 'sword', boss: 1 },
+  ghost_captain: { name: '유령 선장', icon: '🏴‍☠️', cat: 'enemy', hp: 160, atk: 15, range: 48, drop: 'knight', boss: 2, act: 2 },
 
   /* ── 1막 확장: 가공 자원 & 생산 건물 ── */
   plank:       { name: '판자', icon: '🟫', cat: 'resource', sell: 2 },
@@ -1069,18 +1075,19 @@ const CARD_DEFS = {
   axe:         { name: '도끼', icon: '🪓', cat: 'gear', sell: 5 },
   pickaxe:     { name: '곡괭이', icon: '⛏️', cat: 'gear', sell: 5 },
   map:         { name: '지도', icon: '🗺️', cat: 'gear', sell: 4 },
-  lumberjack:  { name: '벌목꾼', icon: '🧔', cat: 'unit', hp: 20, atk: 3, range: 65, sell: 4, foodNeed: 2, harvestBonus: { tree: 2 } },
-  miner:       { name: '광부', icon: '👷', cat: 'unit', hp: 22, atk: 3, range: 65, sell: 4, foodNeed: 2, harvestBonus: { rock: 2, iron_vein: 2 } },
-  explorer:    { name: '탐험가', icon: '🥾', cat: 'unit', hp: 18, atk: 2, range: 60, sell: 4, foodNeed: 2, exploreSpeed: 2 },
+  lumberjack:  { name: '벌목꾼', icon: '🧔', cat: 'unit', hp: 20, atk: 3, range: 48, sell: 4, foodNeed: 2, harvestBonus: { tree: 2 } },
+  miner:       { name: '광부', icon: '👷', cat: 'unit', hp: 22, atk: 3, range: 48, sell: 4, foodNeed: 2, harvestBonus: { rock: 2, iron_vein: 2 } },
+  explorer:    { name: '탐험가', icon: '🥾', cat: 'unit', hp: 18, atk: 2, range: 48, sell: 4, foodNeed: 2, exploreSpeed: 2 },
   baby:        { name: '아기', icon: '👶', cat: 'unit', hp: 10, atk: 0, range: 0, sell: 0, foodNeed: 1, grow: { into: 'worker', time: 25 } },
   bone:        { name: '뼈', icon: '🦴', cat: 'resource', sell: 1 },
-  dog:         { name: '강아지', icon: '🐕', cat: 'unit', hp: 14, atk: 4, range: 70, sell: 3, foodNeed: 1 },
+  dog:         { name: '강아지', icon: '🐕', cat: 'unit', hp: 14, atk: 4, range: 48, sell: 3, foodNeed: 1 },
 
   /* ── 1막 확장: 탐험 장소 · 초중반 적 · 보물 ── */
+  rat:         { name: '들쥐', icon: '🐀', cat: 'enemy', hp: 10, atk: 1, range: 48, drop: 'berry' },
   rabbit:      { name: '토끼', icon: '🐇', cat: 'enemy', hp: 8, atk: 0, range: 0, drop: 'raw_meat', passive: true },
-  slime:       { name: '슬라임', icon: '🟢', cat: 'enemy', hp: 12, atk: 2, range: 55, drop: 'berry' },
-  skeleton:    { name: '해골', icon: '💀', cat: 'enemy', hp: 30, atk: 6, range: 70, drop: 'bone' },
-  bear:        { name: '곰', icon: '🐻', cat: 'enemy', hp: 60, atk: 11, range: 80, drop: 'raw_meat', dropCount: 2 },
+  slime:       { name: '슬라임', icon: '🟢', cat: 'enemy', hp: 12, atk: 2, range: 48, drop: 'berry' },
+  skeleton:    { name: '해골', icon: '💀', cat: 'enemy', hp: 30, atk: 6, range: 48, drop: 'bone' },
+  bear:        { name: '곰', icon: '🐻', cat: 'enemy', hp: 42, atk: 7, range: 48, drop: 'raw_meat', dropCount: 2 },
   ancient_forest: { name: '고대 숲', icon: '🌳', cat: 'nature', sell: 0, maxUses: 4, explore: { time: 5, common: ['wood', 'wood', 'berry', 'apple'], rare: ['map', 'key', 'treasure_chest'], monsters: ['rabbit', 'slime'], monsterChance: 0.15 } },
   dark_cave:   { name: '어두운 동굴', icon: '🕳️', cat: 'nature', sell: 0, maxUses: 3, explore: { time: 6, common: ['stone', 'stone', 'iron_ore', 'bone'], rare: ['key', 'treasure_chest', 'iron_ore'], monsters: ['slime', 'skeleton'], monsterChance: 0.2 } },
   old_tomb:    { name: '오래된 무덤', icon: '🪦', cat: 'nature', sell: 0, maxUses: 3, explore: { time: 7, common: ['bone', 'stone', 'berry'], rare: ['key', 'treasure_chest', 'map'], monsters: ['skeleton', 'skeleton', 'slime'], monsterChance: 0.25 } },
@@ -1523,6 +1530,17 @@ function killCard(card) {
   saveGame();
 }
 
+/* 원거리(사거리 150 이상)는 기존 사거리로 사격하고, 근접은 카드가 맞닿는 48px 안에서만 교전한다 */
+function isRangedDef(def) {
+  return (def.range || 0) >= RANGED_RANGE_MIN;
+}
+
+function attackReach(def) {
+  const range = def.range || 0;
+  if (range <= 0) return 0;
+  return isRangedDef(def) ? range : Math.min(range, MELEE_CONTACT_RANGE);
+}
+
 function moveEnemyToward(enemy, eDef, targets, dt) {
   if (draggingIds.has(enemy.id)) return;
   let best = null;
@@ -1533,7 +1551,10 @@ function moveEnemyToward(enemy, eDef, targets, dt) {
     if (d < bestDist) { bestDist = d; best = t; }
   }
   if (!best || bestDist > AGGRO_RANGE) return;
-  const stopAt = eDef.range * 0.85;
+  /* 근접 적은 바짝 붙어 겹치듯 접근 */
+  const stopAt = isRangedDef(eDef)
+    ? eDef.range * 0.85
+    : Math.min(MELEE_STOP_MAX, (eDef.range || 0) * MELEE_STOP_RATIO);
   if (bestDist <= stopAt) return;
   const speed = eDef.speed || (eDef.boss ? 16 : 26);
   const step = Math.min(speed * dt, bestDist - stopAt);
@@ -2029,10 +2050,12 @@ function inspectCard(card) {
 
   const def = CARD_DEFS[card.type];
   if (def.range && def.cat !== 'enemy') {
+    /* 근접은 반경이 카드 폭보다 작아 링이 카드 안에 숨으므로, 카드 크기에 맞춰 표시 */
+    const visualRange = isRangedDef(def) ? def.range : Math.max(def.range, CARD_W / 2);
     const ring = document.createElement('div');
     ring.className = 'range-ring';
-    ring.style.width = (def.range * 2) + 'px';
-    ring.style.height = (def.range * 2) + 'px';
+    ring.style.width = (visualRange * 2) + 'px';
+    ring.style.height = (visualRange * 2) + 'px';
     ring.style.left = (card.x + CARD_W / 2) + 'px';
     ring.style.top = (card.y + CARD_H / 2) + 'px';
     boardEl.appendChild(ring);
@@ -2122,7 +2145,7 @@ function openPackRewards(kind) {
   const pools = {
     basic: ['tree', 'rock', 'bush', 'wood', 'stone', 'berry', 'apple', 'carrot'],
     craft: ['wood', 'stone', 'iron_vein', 'iron_ore', 'recipe_bonus'],
-    explore: ['iron_vein', 'wolf', 'goblin', 'rabbit', 'slime', 'skeleton', 'bear', 'ancient_forest', 'dark_cave', 'old_tomb', 'map', 'bone', 'apple', 'berry', 'wood', 'recipe_bonus']
+    explore: ['iron_vein', 'rat', 'wolf', 'goblin', 'rabbit', 'slime', 'skeleton', 'bear', 'ancient_forest', 'dark_cave', 'old_tomb', 'map', 'bone', 'apple', 'berry', 'wood', 'recipe_bonus']
   };
   const pool = pools[kind];
   const center = getCameraCenter();
@@ -2474,15 +2497,18 @@ function resolveNight() {
   const capResult = autoSellExcess();
   if (capResult.sold) notes.push(`📦 한도 초과 ${capResult.sold}장 자동 판매 (+${capResult.gold}🪙)`);
   if (capResult.remain) notes.push(`🃏 한도 초과 ${capResult.remain}장이 남았습니다 · 유닛·건물은 자동 판매하지 않습니다`);
-  if (notes.length) showToast(notes.join('\n'));
   state.day++;
   state.dayTimer = DAY_DURATION;
   if (state.day === 7) {
-    showToast('🛕 보스는 스스로 찾아오지 않습니다. 제단·등대를 만들고 인장·나침반을 조합해 직접 소환하세요.');
+    notes.push('🛕 보스는 스스로 찾아오지 않습니다. 제단·등대를 만들고 인장·나침반을 조합해 직접 소환하세요.');
   } else if (state.day % 3 === 0) {
+    /* 초반 밤 습격은 약한 적으로 완화: 3일차 들쥐 → 6일차 슬라임 → 9일차부터 늑대 */
+    const raider = state.day <= 3 ? 'rat' : (state.day <= 6 ? 'slime' : 'wolf');
     const spot = findFreeSpot(BOARD_CENTER_X + 300, BOARD_CENTER_Y + 40);
-    spawnCard('wolf', spot.x, spot.y);
+    spawnCard(raider, spot.x, spot.y);
+    notes.push(`🌙 밤 습격! ${CARD_DEFS[raider].icon} ${CARD_DEFS[raider].name} 출현!`);
   }
+  if (notes.length) showToast(notes.join('\n'));
   saveGame();
 }
 
@@ -3021,7 +3047,9 @@ function simulateGame(dt) {
 
   for (const u of state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit' && c.hp > 0)) {
     const uDef = CARD_DEFS[u.type];
-    const target = enemies.find(e => Math.hypot(e.x - u.x, e.y - u.y) <= uDef.range);
+    const reach = attackReach(uDef);
+    if (reach <= 0) continue;
+    const target = enemies.find(e => Math.hypot(e.x - u.x, e.y - u.y) <= reach);
     if (!target) continue;
     u.atkCooldown -= dt;
     if (u.atkCooldown <= 0) {
@@ -3032,7 +3060,7 @@ function simulateGame(dt) {
 
   for (const t of state.cards.filter(c => c.type === 'watchtower')) {
     const tDef = CARD_DEFS.watchtower;
-    const target = enemies.find(e => Math.hypot(e.x - t.x, e.y - t.y) <= tDef.range);
+    const target = enemies.find(e => Math.hypot(e.x - t.x, e.y - t.y) <= attackReach(tDef));
     if (!target) continue;
     t.atkCooldown -= dt;
     if (t.atkCooldown <= 0) {
@@ -3058,7 +3086,7 @@ function simulateGame(dt) {
       }
       continue;
     }
-    const target = allyTargets.find(a => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) <= eDef.range);
+    const target = allyTargets.find(a => a.hp > 0 && Math.hypot(a.x - e.x, a.y - e.y) <= attackReach(eDef));
     if (target) {
       e.atkCooldown -= dt;
       if (e.atkCooldown <= 0) {
