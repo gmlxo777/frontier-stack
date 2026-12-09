@@ -229,13 +229,13 @@
   }
   .card.selected { box-shadow: 0 0 0 3.5px #2563eb; }
   [data-cat="unit"] { --card-color: #1d4ed8; --card-bg: #eff6ff; }
-  [data-cat="building"] { --card-color: #b45309; --card-bg: #fffbeb; }
-  [data-cat="resource"] { --card-color: #78350f; --card-bg: #fdf8f3; }
+  [data-cat="building"] { --card-color: #0f766e; --card-bg: #f0fdfa; }
+  [data-cat="resource"] { --card-color: #b45309; --card-bg: #fef3c7; }
   [data-cat="food"] { --card-color: #ea580c; --card-bg: #fff7ed; }
   [data-cat="gear"] { --card-color: #6d28d9; --card-bg: #f5f3ff; }
   [data-cat="enemy"] { --card-color: #b91c1c; --card-bg: #fef2f2; }
-  [data-cat="nature"] { --card-color: #15803d; --card-bg: #f0fdf4; }
-  [data-cat="mineral"] { --card-color: #475569; --card-bg: #f1f5f9; }
+  [data-cat="nature"] { --card-color: #15803d; --card-bg: #dcfce7; }
+  [data-cat="mineral"] { --card-color: #475569; --card-bg: #e2e8f0; }
   .card-header {
     border-radius: 10px 10px 0 0;
     padding: 5px 7px;
@@ -1320,7 +1320,7 @@ function loadGame() {
     if (d.pan) {
       state.pan.x = Number(d.pan.x) || 0;
       state.pan.y = Number(d.pan.y) || 0;
-      state.pan.scale = Math.min(1.6, Math.max(0.55, Number(d.pan.scale) || 1));
+      state.pan.scale = Math.min(1.6, Math.max(0.15, Number(d.pan.scale) || 1));
     }
     return true;
   } catch (_) {
@@ -1612,22 +1612,31 @@ function smartSort() {
     return;
   }
 
-  /* 슬롯을 위에서 아래로 채우다가 열이 길어지면 다음 열로 */
+  /* 슬롯을 왼쪽에서 오른쪽(가로)으로 최대 5열 채운 뒤 다음 줄로 내림 */
+  const MAX_COLS = 5;
   let col = 0;
+  let row = 0;
   let cursorY = 0;
-  const colHeights = [];
+  let rowMaxH = 0;
+  let usedCols = 0;
   for (const slot of slots) {
     const blockH = (slot.cards.length - 1) * STACK_STEP + CARD_H;
-    if (cursorY > 0 && cursorY + blockH > MAX_COL_H) { col++; cursorY = 0; }
     slot.col = col;
     slot.top = cursorY;
-    cursorY += blockH + GAP_Y;
-    colHeights[col] = Math.max(colHeights[col] || 0, cursorY - GAP_Y);
+    rowMaxH = Math.max(rowMaxH, blockH);
+    usedCols = Math.max(usedCols, col + 1);
+    col++;
+    if (col >= MAX_COLS) {
+      col = 0;
+      row++;
+      cursorY += rowMaxH + GAP_Y;
+      rowMaxH = 0;
+    }
   }
 
-  const cols = col + 1;
+  const cols = Math.max(1, usedCols);
   const width = (cols - 1) * COL_W + CARD_W;
-  const height = Math.max(...colHeights, CARD_H);
+  const height = Math.max(CARD_H, cursorY + rowMaxH);
   /* 지금 화면에 보이는 위치를 기준으로 묶음을 펼쳐, 정렬 후 결과가 바로 보이게 */
   const focus = getCameraCenter();
   const cx = focus.x + CARD_W / 2;
@@ -2169,7 +2178,7 @@ window.addEventListener('pointercancel', finishBoardPointer);
 
 function zoomBoard(amount, x = viewportEl.clientWidth / 2, y = viewportEl.clientHeight / 2) {
   const pan = state.pan;
-  const scale = Math.max(0.55, Math.min(1.6, pan.scale + amount));
+  const scale = Math.max(0.15, Math.min(1.6, pan.scale + amount));
   const ratio = scale / pan.scale;
   pan.x = x - (x - pan.x) * ratio;
   pan.y = y - (y - pan.y) * ratio;
