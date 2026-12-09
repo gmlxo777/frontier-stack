@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>개척지 생존 (Frontier Stack)</title>
+<style>
+  :root {
+    --bg: #16181d;
+    --panel: #21252d;
+    --panel-light: #2b303b;
+    --border: #3a4150;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --gold: #fbbf24;
+    --food: #34d399;
+    --danger: #f87171;
+    --accent: #60a5fa;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif;
+  }
+  #hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: calc(8px + var(--safe-top)) 12px 8px;
+    background: rgba(22, 24, 29, 0.94);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .stat-pill {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .btn {
+    background: var(--panel-light);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+  .btn.gold { background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+  .btn.ad { background: rgba(16, 185, 129, 0.16); border-color: rgba(52, 211, 153, 0.5); color: #6ee7b7; }
+  .btn.danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+  #pack-bar {
+    position: fixed;
+    top: calc(56px + var(--safe-top));
+    left: 0;
+    right: 0;
+    padding: 6px 12px;
+    background: rgba(33, 37, 45, 0.9);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    z-index: 90;
+  }
+  #board-viewport {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    touch-action: none;
+    background:
+      radial-gradient(circle at 50% 45%, #232834 0%, #14161b 75%);
+  }
+  #board {
+    position: absolute;
+    width: 2600px;
+    height: 1800px;
+    transform-origin: 0 0;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .card {
+    position: absolute;
+    width: 104px;
+    height: 136px;
+    border-radius: 12px;
+    background: #262b36;
+    border: 2px solid #4b5563;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 7px;
+    cursor: grab;
+    transition: box-shadow 0.12s ease, border-color 0.12s ease;
+  }
+  .card.dragging {
+    cursor: grabbing;
+    box-shadow: 0 14px 28px rgba(0,0,0,0.65);
+    z-index: 9999 !important;
+  }
+  .card.selected {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.35);
+  }
+  .card[data-cat="unit"] { border-color: #60a5fa; background: linear-gradient(180deg, #1e3a5f 0%, #1e2530 100%); }
+  .card[data-cat="building"] { border-color: #f59e0b; background: linear-gradient(180deg, #452c14 0%, #24211e 100%); }
+  .card[data-cat="resource"] { border-color: #9ca3af; background: linear-gradient(180deg, #333842 0%, #22262e 100%); }
+  .card[data-cat="food"] { border-color: #10b981; background: linear-gradient(180deg, #144334 0%, #1d2624 100%); }
+  .card[data-cat="gear"] { border-color: #a78bfa; background: linear-gradient(180deg, #352459 0%, #221e2e 100%); }
+  .card[data-cat="enemy"] { border-color: #ef4444; background: linear-gradient(180deg, #531b1b 0%, #261b1b 100%); }
+  .card[data-cat="nature"] { border-color: #22c55e; background: linear-gradient(180deg, #1b4328 0%, #1d2620 100%); }
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .card-icon {
+    font-size: 34px;
+    text-align: center;
+    line-height: 1;
+    margin: 2px 0;
+  }
+  .card-footer {
+    font-size: 10px;
+    color: #d1d5db;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .progress-wrap {
+    width: 100%;
+    height: 6px;
+    background: rgba(0,0,0,0.55);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #fbbf24;
+  }
+  .stack-badge {
+    position: absolute;
+    top: -24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17, 24, 39, 0.94);
+    border: 1px solid #fbbf24;
+    color: #fde68a;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .range-ring {
+    position: absolute;
+    border: 1.5px dashed rgba(96, 165, 250, 0.55);
+    background: rgba(96, 165, 250, 0.06);
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+  #sell-zone {
+    position: fixed;
+    right: 14px;
+    bottom: calc(14px + var(--safe-bottom));
+    width: 124px;
+    height: 62px;
+    border-radius: 14px;
+    background: rgba(251, 191, 36, 0.14);
+    border: 2px dashed rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    z-index: 95;
+  }
+  #inspector {
+    position: fixed;
+    left: 14px;
+    bottom: calc(14px + var(--safe-bottom));
+    width: min(360px, calc(100vw - 156px));
+    max-height: 44vh;
+    overflow-y: auto;
+    background: rgba(24, 28, 36, 0.95);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    font-size: 12px;
+    z-index: 95;
+    display: none;
+  }
+  #toast {
+    position: fixed;
+    top: calc(108px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17, 24, 39, 0.95);
+    border: 1px solid #60a5fa;
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 300;
+  }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    width: min(460px, 100%);
+    max-height: 82vh;
+    overflow-y: auto;
+    padding: 16px;
+  }
+  .modal h3 { margin: 0 0 10px; font-size: 16px; }
+  .list-item {
+    background: var(--panel-light);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="stat-pill">🗓️ <span id="day-label">1막 · 1일차</span> (<span id="time-label">90s</span>)</div>
+    <div class="stat-pill" style="color:var(--gold)">🪙 <span id="gold-val">15</span></div>
+    <div class="stat-pill" style="color:var(--food)">🍖 <span id="food-val">0</span> / <span id="food-need">2</span></div>
+    <div class="stat-pill">📖 <span id="dex-count">0/0</span></div>
+  </div>
+  <div class="hud-group">
+    <button class="btn active" data-speed="1" onclick="setSpeed(1)">1x</button>
+    <button class="btn" data-speed="2" onclick="setSpeed(2)">2x</button>
+    <button class="btn" data-speed="3" onclick="setSpeed(3)">3x</button>
+    <button class="btn" onclick="smartSort()">✨ 정렬</button>
+    <button class="btn" onclick="openModal('quest-modal')">🎯 퀘스트</button>
+    <button class="btn" onclick="openModal('dex-modal')">📖 도감</button>
+    <button class="btn gold" onclick="openModal('pass-modal')">👑 패스</button>
+  </div>
+</div>
+
+<div id="pack-bar">
+  <button class="btn gold" onclick="buyPack('basic')">📦 개척 팩 (3🪙)</button>
+  <button class="btn gold" onclick="buyPack('craft')">⚒️ 건축·장비 팩 (5🪙)</button>
+  <button class="btn gold" onclick="buyPack('explore')">🧭 탐험 팩 (6🪙)</button>
+  <button class="btn ad" onclick="watchAdFreePack()">🎬 무료 보급 (<span id="free-pack-left">5</span>/5)</button>
+  <button class="btn danger" id="act-btn" onclick="handleActSwitch()">⛵ 2막 원정</button>
+</div>
+
+<div id="board-viewport">
+  <div id="board"></div>
+</div>
+
+<div id="inspector"></div>
+<div id="sell-zone">💰 카드 판매<br><span style="font-size:10px;opacity:0.8">여기로 드래그</span></div>
+<div id="toast"></div>
+
+<div id="quest-modal" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0">🎯 개척 퀘스트 마일스톤</h3>
+      <button class="btn" onclick="closeModals()">닫기</button>
+    </div>
+    <div id="quest-list"></div>
+  </div>
+</div>
+
+<div id="dex-modal" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0">📖 발견 도감 (Cardopedia)</h3>
+      <button class="btn" onclick="closeModals()">닫기</button>
+    </div>
+    <div id="dex-list"></div>
+  </div>
+</div>
+
+<div id="pass-modal" class="modal-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0">👑 광고 제거 &amp; 영구 편의 패스</h3>
+      <button class="btn" onclick="closeModals()">닫기</button>
+    </div>
+    <p style="font-size:12px;color:#d1d5db;line-height:1.5">
+      • 강제 전면 광고 영구 제거<br>
+      • 무료 보급·비상 식량·부활·정산 2배 혜택을 광고 없이 즉시 사용<br>
+      • 3배속 및 자동 자원 흡수 편의 기능 활성화
+    </p>
+    <button class="btn gold" style="width:100%;justify-content:center" id="pass-toggle-btn" onclick="toggleNoAdsPass()">패스 활성화 / 상태 전환</button>
+  </div>
+</div>
+
+<div id="event-modal" class="modal-backdrop">
+  <div class="modal" id="event-modal-body"></div>
+</div>
+
+<script>
+const CARD_DEFS = {
+  worker:      { name: '일꾼', icon: '🧑', cat: 'unit', hp: 20, atk: 3, range: 65, sell: 0, foodNeed: 2 },
+  spearman:    { name: '창병', icon: '💂', cat: 'unit', hp: 32, atk: 6, range: 75, sell: 4, foodNeed: 2 },
+  archer:      { name: '궁수', icon: '🏹', cat: 'unit', hp: 22, atk: 5, range: 240, sell: 4, foodNeed: 2 },
+  knight:      { name: '기사', icon: '🛡️', cat: 'unit', hp: 48, atk: 9, range: 75, sell: 7, foodNeed: 3 },
+  wood:        { name: '통나무', icon: '🪵', cat: 'resource', sell: 1 },
+  stone:       { name: '돌', icon: '🪨', cat: 'resource', sell: 1 },
+  iron_ore:    { name: '철광석', icon: '⛏️', cat: 'resource', sell: 2 },
+  iron_bar:    { name: '철괴', icon: '🧱', cat: 'resource', sell: 3 },
+  spear:       { name: '나무 창', icon: '🔱', cat: 'gear', sell: 2 },
+  bow:         { name: '사냥활', icon: '🏹', cat: 'gear', sell: 2 },
+  sword:       { name: '철검', icon: '⚔️', cat: 'gear', sell: 4 },
+  berry:       { name: '열매', icon: '🍒', cat: 'food', food: 1, sell: 1 },
+  bread:       { name: '빵', icon: '🍞', cat: 'food', food: 3, sell: 2 },
+  meat:        { name: '구운 고기', icon: '🍖', cat: 'food', food: 4, sell: 3 },
+  tree:        { name: '나무', icon: '🌲', cat: 'nature', harvest: 'wood', time: 4, sell: 0 },
+  rock:        { name: '바위', icon: '⛰️', cat: 'nature', harvest: 'stone', time: 4, sell: 0 },
+  bush:        { name: '열매 덤불', icon: '🌿', cat: 'nature', harvest: 'berry', time: 3, sell: 0 },
+  iron_vein:   { name: '철광맥', icon: '🗻', cat: 'nature', harvest: 'iron_ore', time: 5, sell: 0 },
+  campfire:    { name: '모닥불', icon: '🔥', cat: 'building', sell: 2 },
+  hut:         { name: '오두막', icon: '🛖', cat: 'building', sell: 4 },
+  depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', sell: 5 },
+  farm:        { name: '밭', icon: '🌾', cat: 'building', sell: 4 },
+  watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', sell: 5 },
+  smithy:      { name: '대장간', icon: '⚒️', cat: 'building', sell: 6 },
+  wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 18, atk: 4, range: 65, drop: 'meat' },
+  goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 65, drop: 'iron_ore' },
+  dragon:      { name: '고대 화룡', icon: '🐉', cat: 'enemy', hp: 110, atk: 12, range: 90, drop: 'sword', boss: 1 },
+  kraken:      { name: '심연의 크라켄', icon: '🦑', cat: 'enemy', hp: 160, atk: 15, range: 100, drop: 'knight', boss: 2 }
+};
+
+const MASTER_RECIPES = [
+  { id: 'r_depot',      result: 'depot',      inputs: { wood: 3, stone: 3, worker: 1 }, keepWorker: true, time: 5 },
+  { id: 'r_smithy',     result: 'smithy',     inputs: { wood: 2, stone: 3, iron_ore: 2, worker: 1 }, keepWorker: true, time: 6 },
+  { id: 'r_farm',       result: 'farm',       inputs: { wood: 2, stone: 2, berry: 2, worker: 1 }, keepWorker: true, time: 5 },
+  { id: 'r_hut',        result: 'hut',        inputs: { wood: 3, stone: 2, worker: 1 }, keepWorker: true, time: 5 },
+  { id: 'r_watchtower', result: 'watchtower', inputs: { wood: 2, stone: 3, worker: 1 }, keepWorker: true, time: 5 },
+  { id: 'r_campfire',   result: 'campfire',   inputs: { wood: 1, stone: 1, worker: 1 }, keepWorker: true, time: 3 },
+  { id: 'r_iron_bar',   result: 'iron_bar',   inputs: { iron_ore: 2, campfire: 1 }, keepBuilding: 'campfire', time: 4 },
+  { id: 'r_bread',      result: 'bread',      inputs: { berry: 2, campfire: 1 }, keepBuilding: 'campfire', time: 3 },
+  { id: 'r_farm_crop',  result: 'berry',      inputs: { farm: 1, worker: 1 }, keepBuilding: 'farm', keepWorker: true, count: 2, time: 4 },
+  { id: 'r_spear',      result: 'spear',      inputs: { wood: 2, worker: 1 }, keepWorker: true, time: 3 },
+  { id: 'r_bow',        result: 'bow',        inputs: { wood: 2, berry: 1, worker: 1 }, keepWorker: true, time: 3 },
+  { id: 'r_sword',      result: 'sword',      inputs: { iron_bar: 2, wood: 1, worker: 1 }, keepWorker: true, time: 4 },
+  { id: 'r_spearman',   result: 'spearman',   inputs: { worker: 1, spear: 1 }, time: 2 },
+  { id: 'r_archer',     result: 'archer',     inputs: { worker: 1, bow: 1 }, time: 2 },
+  { id: 'r_knight',     result: 'knight',     inputs: { worker: 1, sword: 1 }, time: 2 },
+  { id: 'r_recruit',    result: 'worker',     inputs: { hut: 1, bread: 1 }, keepBuilding: 'hut', time: 4 }
+].sort((a, b) => {
+  const sumA = Object.values(a.inputs).reduce((s, v) => s + v, 0);
+  const sumB = Object.values(b.inputs).reduce((s, v) => s + v, 0);
+  return sumB - sumA;
+});
+
+const QUESTS = [
+  { id: 'q1', text: '열매 2개 이상 모으기', reward: 3, check: s => s.discovered.has('berry') },
+  { id: 'q2', text: '모닥불 건설하기', reward: 4, check: s => s.discovered.has('campfire') },
+  { id: 'q3', text: '자원 창고 또는 오두막 건설', reward: 5, check: s => s.discovered.has('depot') || s.discovered.has('hut') },
+  { id: 'q4', text: '밭 건설하여 식량 생산 기반 마련', reward: 5, check: s => s.discovered.has('farm') },
+  { id: 'q5', text: '전투 병력(창병/궁수/기사) 양성', reward: 6, check: s => s.discovered.has('spearman') || s.discovered.has('archer') || s.discovered.has('knight') },
+  { id: 'q6', text: '1막 보스 [고대 화룡] 격파', reward: 12, check: s => s.boss1Defeated }
+];
+
+window.FrontierMonetization = {
+  noAdsPass: false,
+  showInterstitial(reason) {
+    if (this.noAdsPass) return;
+    if (window.AndroidBridge?.showInterstitial) return window.AndroidBridge.showInterstitial(reason);
+    if (window.webkit?.messageHandlers?.showInterstitial) return window.webkit.messageHandlers.showInterstitial.postMessage(reason);
+    showToast(`📺 전면 광고 트리거 (${reason})`);
+  },
+  showRewarded(reason, onReward) {
+    if (this.noAdsPass) {
+      onReward();
+      return;
+    }
+    if (window.AndroidBridge?.showRewarded) return window.AndroidBridge.showRewarded(reason);
+    showToast(`🎬 보상형 광고 시청 완료 (${reason})`);
+    onReward();
+  }
+};
+
+let state = {
+  act: 1,
+  day: 1,
+  dayTimer: 90,
+  speed: 1,
+  gold: 15,
+  cards: [],
+  discovered: new Set(['worker', 'wood', 'stone', 'berry', 'tree', 'rock', 'bush']),
+  unlockedRecipes: new Set(),
+  completedQuests: new Set(),
+  freePacksLeft: 5,
+  reviveUsed: false,
+  boss1Defeated: false,
+  boss2Defeated: false,
+  actConfirmStep: 0,
+  pan: { x: -420, y: -260, scale: 1 }
+};
+
+let nextId = 1;
+const boardEl = document.getElementById('board');
+const viewportEl = document.getElementById('board-viewport');
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
+
+function findFreeSpot(baseX = 760, baseY = 480) {
+  for (let r = 0; r < 14; r++) {
+    for (let a = 0; a < 12; a++) {
+      const angle = (a / 12) * Math.PI * 2 + r * 0.4;
+      const x = Math.max(40, Math.min(2420, Math.round(baseX + Math.cos(angle) * r * 62)));
+      const y = Math.max(120, Math.min(1620, Math.round(baseY + Math.sin(angle) * r * 62)));
+      const overlap = state.cards.some(c => Math.abs(c.x - x) < 72 && Math.abs(c.y - y) < 88);
+      if (!overlap) return { x, y };
+    }
+  }
+  return { x: baseX + Math.random() * 80, y: baseY + Math.random() * 80 };
+}
+
+function spawnCard(type, x, y, skipDiscover = false) {
+  const def = CARD_DEFS[type];
+  if (!def) return null;
+  const pos = (x === undefined || y === undefined) ? findFreeSpot() : { x, y };
+  const card = {
+    id: nextId++,
+    type,
+    x: pos.x,
+    y: pos.y,
+    hp: def.hp || 10,
+    maxHp: def.hp || 10,
+    progress: 0,
+    atkCooldown: 0
+  };
+  state.cards.push(card);
+  if (!skipDiscover) state.discovered.add(type);
+  renderCard(card);
+  updateHUD();
+  return card;
+}
+
+function removeCard(id) {
+  const idx = state.cards.findIndex(c => c.id === id);
+  if (idx !== -1) {
+    state.cards.splice(idx, 1);
+    const el = document.getElementById('card-' + id);
+    if (el) el.remove();
+  }
+}
+
+function renderCard(card) {
+  const def = CARD_DEFS[card.type];
+  let el = document.getElementById('card-' + card.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'card-' + card.id;
+    el.className = 'card';
+    el.dataset.cat = def.cat;
+    boardEl.appendChild(el);
+    bindCardEvents(el, card);
+  }
+  el.style.left = card.x + 'px';
+  el.style.top = card.y + 'px';
+  const hpText = def.hp ? `❤️${Math.ceil(card.hp)}` : (def.food ? `🍖+${def.food}` : (def.sell ? `🪙${def.sell}` : ''));
+  const atkText = def.atk ? `⚔️${def.atk}` : '';
+  el.innerHTML = `
+    <div class="card-header"><span>${def.name}</span><span>${hpText}</span></div>
+    <div class="card-icon">${def.icon}</div>
+    <div>
+      <div class="card-footer"><span>${atkText}</span><span>${card.activeLabel || ''}</span></div>
+      <div class="progress-wrap" style="opacity:${card.progress > 0 ? 1 : 0}">
+        <div class="progress-bar" style="width:${Math.min(100, card.progress * 100)}%"></div>
+      </div>
+    </div>
+  `;
+}
+
+function getStacks() {
+  const visited = new Set();
+  const stacks = [];
+  for (const c of state.cards) {
+    if (visited.has(c.id)) continue;
+    const group = [c];
+    visited.add(c.id);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const other of state.cards) {
+        if (visited.has(other.id)) continue;
+        if (group.some(g => Math.abs(g.x - other.x) < 42 && Math.abs(g.y - other.y) < 54)) {
+          group.push(other);
+          visited.add(other.id);
+          added = true;
+        }
+      }
+    }
+    group.sort((a, b) => a.y - b.y);
+    stacks.push(group);
+  }
+  return stacks;
+}
+
+function matchRecipe(stack) {
+  const counts = {};
+  for (const c of stack) counts[c.type] = (counts[c.type] || 0) + 1;
+  for (const r of MASTER_RECIPES) {
+    let ok = true;
+    for (const [k, v] of Object.entries(r.inputs)) {
+      if ((counts[k] || 0) < v) { ok = false; break; }
+    }
+    if (ok) return r;
+  }
+  return null;
+}
+
+function bindCardEvents(el, card) {
+  let startX, startY, origX, origY, moved = false;
+  el.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    el.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    startY = e.clientY;
+    origX = card.x;
+    origY = card.y;
+    moved = false;
+    el.classList.add('dragging');
+  });
+  el.addEventListener('pointermove', e => {
+    if (!el.hasPointerCapture(e.pointerId)) return;
+    const dx = (e.clientX - startX) / state.pan.scale;
+    const dy = (e.clientY - startY) / state.pan.scale;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+    card.x = origX + dx;
+    card.y = origY + dy;
+    el.style.left = card.x + 'px';
+    el.style.top = card.y + 'px';
+  });
+  el.addEventListener('pointerup', e => {
+    if (!el.hasPointerCapture(e.pointerId)) return;
+    el.releasePointerCapture(e.pointerId);
+    el.classList.remove('dragging');
+    if (!moved) {
+      inspectCard(card);
+      return;
+    }
+    const sellRect = document.getElementById('sell-zone').getBoundingClientRect();
+    if (e.clientX >= sellRect.left && e.clientX <= sellRect.right && e.clientY >= sellRect.top && e.clientY <= sellRect.bottom) {
+      const def = CARD_DEFS[card.type];
+      if (def.sell > 0 && def.cat !== 'enemy') {
+        state.gold += def.sell;
+        removeCard(card.id);
+        showToast(`💰 ${def.name} 판매 (+${def.sell}🪙)`);
+        updateHUD();
+      } else {
+        showToast('판매할 수 없는 카드입니다.');
+      }
+      return;
+    }
+    for (const other of state.cards) {
+      if (other.id === card.id) continue;
+      if (Math.abs(other.x - card.x) < 46 && Math.abs(other.y - card.y) < 56) {
+        card.x = other.x;
+        card.y = other.y + 24;
+        renderCard(card);
+        break;
+      }
+    }
+  });
+}
+
+function formatRecipeText(r) {
+  const parts = Object.entries(r.inputs).map(([k, v]) => `${CARD_DEFS[k].name} ${v}`);
+  return `${parts.join(' + ')} = ${CARD_DEFS[r.result].name}`;
+}
+
+function inspectCard(card) {
+  document.querySelectorAll('.card.selected').forEach(n => n.classList.remove('selected'));
+  document.querySelectorAll('.range-ring').forEach(n => n.remove());
+  const el = document.getElementById('card-' + card.id);
+  if (el) el.classList.add('selected');
+
+  const def = CARD_DEFS[card.type];
+  if (card.type === 'archer') {
+    const ring = document.createElement('div');
+    ring.className = 'range-ring';
+    ring.style.width = (def.range * 2) + 'px';
+    ring.style.height = (def.range * 2) + 'px';
+    ring.style.left = (card.x + 52) + 'px';
+    ring.style.top = (card.y + 68) + 'px';
+    boardEl.appendChild(ring);
+  }
+
+  const makeRecipes = MASTER_RECIPES.filter(r => r.result === card.type);
+  const useRecipes = MASTER_RECIPES.filter(r => r.inputs[card.type]);
+  const isKnownResult = state.discovered.has(card.type) || makeRecipes.some(r => state.unlockedRecipes.has(r.id));
+
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <strong>${def.icon} ${def.name}</strong>
+    <button class="btn" style="padding:2px 8px;min-height:26px" onclick="document.getElementById('inspector').style.display='none'">✕</button>
+  </div>`;
+
+  if (makeRecipes.length > 0) {
+    html += `<div style="color:#fbbf24;font-weight:700;margin-top:4px">🔨 제작 레시피</div>`;
+    makeRecipes.forEach(r => {
+      html += `<div>• ${isKnownResult ? formatRecipeText(r) : `? + ? = ${def.name}`}</div>`;
+    });
+  }
+
+  html += `<div style="color:#60a5fa;font-weight:700;margin-top:6px">🧩 활용 조합 (총 ${useRecipes.length}종)</div>`;
+  if (useRecipes.length === 0) {
+    html += `<div style="color:#9ca3af">• 다른 조합 재료로 쓰이지 않습니다.</div>`;
+  } else {
+    useRecipes.forEach(r => {
+      const unlocked = state.unlockedRecipes.has(r.id) || state.discovered.has(r.result);
+      html += `<div>• ${unlocked ? formatRecipeText(r) : `${def.name} + ? = ?`}</div>`;
+    });
+  }
+
+  const insp = document.getElementById('inspector');
+  insp.innerHTML = html;
+  insp.style.display = 'block';
+}
+
+function buyPack(kind) {
+  const costs = { basic: 3, craft: 5, explore: 6 };
+  const cost = costs[kind];
+  if (state.gold < cost) return showToast('🪙 금화가 부족합니다!');
+  state.gold -= cost;
+  openPackRewards(kind);
+  updateHUD();
+}
+
+function watchAdFreePack() {
+  if (state.freePacksLeft <= 0) return showToast('오늘 무료 보급 횟수를 모두 사용했습니다.');
+  window.FrontierMonetization.showRewarded('무료 개척 팩', () => {
+    state.freePacksLeft--;
+    openPackRewards('basic');
+    updateHUD();
+  });
+}
+
+function openPackRewards(kind) {
+  const pools = {
+    basic: ['tree', 'rock', 'bush', 'wood', 'stone', 'berry'],
+    craft: ['wood', 'stone', 'iron_vein', 'iron_ore', 'recipe_bonus'],
+    explore: ['iron_vein', 'wolf', 'goblin', 'wood', 'berry', 'recipe_bonus']
+  };
+  const pool = pools[kind];
+  for (let i = 0; i < 3; i++) {
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick === 'recipe_bonus') {
+      const locked = MASTER_RECIPES.filter(r => !state.unlockedRecipes.has(r.id));
+      if (locked.length > 0) {
+        const chosen = locked[Math.floor(Math.random() * locked.length)];
+        state.unlockedRecipes.add(chosen.id);
+        showToast(`📜 새 레시피 해금: ${formatRecipeText(chosen)}`);
+      } else {
+        state.gold += 3;
+        showToast('🪙 모든 레시피 보유 중! 중복 보너스 +3🪙');
+      }
+    } else {
+      spawnCard(pick);
+    }
+  }
+}
+
+function smartSort() {
+  const order = { unit: 1, building: 2, food: 3, resource: 4, gear: 5, nature: 6 };
+  const friendly = state.cards.filter(c => CARD_DEFS[c.type].cat !== 'enemy');
+  friendly.sort((a, b) => (order[CARD_DEFS[a.type].cat] || 9) - (order[CARD_DEFS[b.type].cat] || 9) || a.type.localeCompare(b.type));
+  friendly.forEach((c, idx) => {
+    const col = idx % 9;
+    const row = Math.floor(idx / 9);
+    c.x = 520 + col * 116;
+    c.y = 320 + row * 150;
+    renderCard(c);
+  });
+  showToast('✨ 적·야수를 제외한 카드 정렬 완료');
+}
+
+function setSpeed(s) {
+  state.speed = s;
+  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === s));
+}
+
+function handleActSwitch() {
+  if (state.actConfirmStep === 0) {
+    state.actConfirmStep = 1;
+    document.getElementById('act-btn').textContent = state.act === 1 ? '⚠️ 정말 2막 이동?' : '⚠️ 정말 1막 귀환?';
+    setTimeout(() => {
+      state.actConfirmStep = 0;
+      document.getElementById('act-btn').textContent = state.act === 1 ? '⛵ 2막 원정' : '🏝️ 1막 귀환';
+    }, 3500);
+    return;
+  }
+  state.actConfirmStep = 0;
+  state.act = state.act === 1 ? 2 : 1;
+  document.getElementById('act-btn').textContent = state.act === 1 ? '⛵ 2막 원정' : '🏝️ 1막 귀환';
+  showToast(state.act === 2 ? '⛵ 2막 군도로 원정을 떠났습니다!' : '🏝️ 1막 본섬으로 귀환했습니다.');
+  if (state.act === 2 && !state.cards.some(c => c.type === 'kraken')) {
+    spawnCard('kraken', 1180, 420);
+  }
+  updateHUD();
+}
+
+function updateHUD() {
+  document.getElementById('day-label').textContent = `${state.act}막 · ${state.day}일차`;
+  document.getElementById('time-label').textContent = `${Math.ceil(state.dayTimer)}s`;
+  document.getElementById('gold-val').textContent = state.gold;
+  const foodHave = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].food || 0), 0);
+  const foodNeed = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].foodNeed || 0), 0);
+  document.getElementById('food-val').textContent = foodHave;
+  document.getElementById('food-need').textContent = foodNeed;
+  document.getElementById('dex-count').textContent = `${state.discovered.size}/${Object.keys(CARD_DEFS).length}`;
+  document.getElementById('free-pack-left').textContent = state.freePacksLeft;
+
+  QUESTS.forEach(q => {
+    if (!state.completedQuests.has(q.id) && q.check(state)) {
+      state.completedQuests.add(q.id);
+      state.gold += q.reward;
+      showToast(`🎯 퀘스트 달성: ${q.text} (+${q.reward}🪙)`);
+    }
+  });
+}
+
+function openModal(id) {
+  if (id === 'quest-modal') {
+    document.getElementById('quest-list').innerHTML = QUESTS.map(q => {
+      const done = state.completedQuests.has(q.id);
+      return `<div class="list-item" style="opacity:${done ? 0.65 : 1}">
+        <span>${done ? '✅' : '⬜'} ${q.text}</span>
+        <strong>+${q.reward}🪙</strong>
+      </div>`;
+    }).join('');
+  } else if (id === 'dex-modal') {
+    document.getElementById('dex-list').innerHTML = Object.entries(CARD_DEFS).map(([k, d]) => {
+      const found = state.discovered.has(k);
+      return `<div class="list-item">
+        <span>${found ? d.icon : '❓'} ${found ? d.name : '미발견 카드'}</span>
+        <span style="color:#9ca3af">${d.cat}</span>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById(id).style.display = 'flex';
+}
+
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(m => {
+    if (m.id !== 'event-modal') m.style.display = 'none';
+  });
+}
+
+function toggleNoAdsPass() {
+  window.FrontierMonetization.noAdsPass = !window.FrontierMonetization.noAdsPass;
+  showToast(window.FrontierMonetization.noAdsPass ? '👑 광고 제거 & 편의 패스 활성화!' : '패스가 비활성화되었습니다.');
+}
+
+function resolveNight() {
+  let needed = state.cards.reduce((s, c) => s + (CARD_DEFS[c.type].foodNeed || 0), 0);
+  const foods = state.cards.filter(c => CARD_DEFS[c.type].food);
+  for (const f of foods) {
+    if (needed <= 0) break;
+    needed -= CARD_DEFS[f.type].food;
+    removeCard(f.id);
+  }
+  if (needed > 0) {
+    const worker = state.cards.find(c => CARD_DEFS[c.type].foodNeed);
+    if (worker) {
+      removeCard(worker.id);
+      showToast('⚠️ 식량이 부족해 아군 1명이 쓰러졌습니다!');
+    }
+  } else {
+    showToast(`🌙 ${state.day}일차 밤 식량 정산 완료!`);
+  }
+  state.day++;
+  state.dayTimer = 90;
+  if (state.day === 7 && state.act === 1 && !state.boss1Defeated && !state.cards.some(c => c.type === 'dragon')) {
+    spawnCard('dragon', 1150, 400);
+    showToast('🐉 1막 보스 [고대 화룡]이 출현했습니다!');
+  } else if (state.day % 3 === 0) {
+    spawnCard('wolf', 1120, 520);
+  }
+}
+
+function showBossVictory(bossAct) {
+  const modal = document.getElementById('event-modal');
+  document.getElementById('event-modal-body').innerHTML = `
+    <h3>🏆 ${bossAct}막 보스 격파!</h3>
+    <p style="font-size:13px;color:#d1d5db">강력한 보스를 쓰러뜨렸습니다! 계속 샌드박스 모드로 개척을 이어가거나 다음 목표에 도전할 수 있습니다.</p>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn active" style="flex:1;justify-content:center" onclick="document.getElementById('event-modal').style.display='none'">계속 플레이하기</button>
+    </div>
+  `;
+  modal.style.display = 'flex';
+}
+
+function checkTotalWipe() {
+  const allies = state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit');
+  if (allies.length === 0) {
+    const modal = document.getElementById('event-modal');
+    document.getElementById('event-modal-body').innerHTML = `
+      <h3>💀 모든 개척자가 쓰러졌습니다</h3>
+      <p style="font-size:13px;color:#d1d5db">새로운 개척지를 다시 시작하거나 보급 일꾼으로 재건할 수 있습니다.</p>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        ${!state.reviveUsed ? `<button class="btn ad" style="flex:1;justify-content:center" onclick="reviveWorker()">🎬 광고 보고 일꾼 부활</button>` : ''}
+        <button class="btn danger" style="flex:1;justify-content:center" onclick="restartGame()">새 게임 시작</button>
+      </div>
+    `;
+    modal.style.display = 'flex';
+  }
+}
+
+function reviveWorker() {
+  window.FrontierMonetization.showRewarded('전멸 부활', () => {
+    state.reviveUsed = true;
+    spawnCard('worker', 760, 480);
+    document.getElementById('event-modal').style.display = 'none';
+  });
+}
+
+function restartGame() {
+  window.FrontierMonetization.showInterstitial('worker_wipe_restart');
+  location.reload();
+}
+
+let isPanning = false, panStart = { x: 0, y: 0 };
+viewportEl.addEventListener('pointerdown', e => {
+  if (e.target !== viewportEl && e.target !== boardEl) return;
+  isPanning = true;
+  panStart = { x: e.clientX - state.pan.x, y: e.clientY - state.pan.y };
+});
+window.addEventListener('pointermove', e => {
+  if (!isPanning) return;
+  state.pan.x = e.clientX - panStart.x;
+  state.pan.y = e.clientY - panStart.y;
+  boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+});
+window.addEventListener('pointerup', () => { isPanning = false; });
+viewportEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.pan.scale = Math.max(0.55, Math.min(1.6, state.pan.scale - e.deltaY * 0.0008));
+  boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+}, { passive: false });
+
+setInterval(() => {
+  const dt = 0.2 * state.speed;
+  state.dayTimer -= dt;
+  if (state.dayTimer <= 0) resolveNight();
+
+  document.querySelectorAll('.stack-badge').forEach(b => b.remove());
+  const stacks = getStacks();
+
+  for (const stack of stacks) {
+    const recipe = matchRecipe(stack);
+    if (recipe) {
+      const top = stack[0];
+      const badge = document.createElement('div');
+      badge.className = 'stack-badge';
+      badge.textContent = `🔨 ${CARD_DEFS[recipe.result].name}`;
+      const topEl = document.getElementById('card-' + top.id);
+      if (topEl) topEl.appendChild(badge);
+
+      top.progress += dt / recipe.time;
+      renderCard(top);
+      if (top.progress >= 1) {
+        top.progress = 0;
+        const need = { ...recipe.inputs };
+        for (const c of [...stack]) {
+          if (need[c.type] > 0) {
+            need[c.type]--;
+            if (c.type === 'worker' && recipe.keepWorker) { renderCard(c); continue; }
+            if (c.type === recipe.keepBuilding) { renderCard(c); continue; }
+            removeCard(c.id);
+          }
+        }
+        state.unlockedRecipes.add(recipe.id);
+        const outCount = recipe.count || 1;
+        for (let i = 0; i < outCount; i++) spawnCard(recipe.result, top.x + 28 * i, top.y + 20);
+        showToast(`✨ ${CARD_DEFS[recipe.result].name} 완성!`);
+      }
+      continue;
+    }
+
+    const worker = stack.find(c => c.type === 'worker');
+    const nature = stack.find(c => CARD_DEFS[c.type].cat === 'nature');
+    if (worker && nature) {
+      const def = CARD_DEFS[nature.type];
+      worker.progress += dt / def.time;
+      renderCard(worker);
+      if (worker.progress >= 1) {
+        worker.progress = 0;
+        spawnCard(def.harvest, nature.x + 30, nature.y + 30);
+      }
+    }
+  }
+
+  const units = state.cards.filter(c => CARD_DEFS[c.type].cat === 'unit');
+  const enemies = state.cards.filter(c => CARD_DEFS[c.type].cat === 'enemy');
+  for (const u of units) {
+    const uDef = CARD_DEFS[u.type];
+    const target = enemies.find(e => Math.hypot(e.x - u.x, e.y - u.y) <= uDef.range);
+    if (target) {
+      u.atkCooldown -= dt;
+      if (u.atkCooldown <= 0) {
+        u.atkCooldown = 1.2;
+        target.hp -= uDef.atk;
+        renderCard(target);
+        if (target.hp <= 0) {
+          const eDef = CARD_DEFS[target.type];
+          if (eDef.drop) spawnCard(eDef.drop, target.x, target.y);
+          if (eDef.boss === 1) {
+            state.boss1Defeated = true;
+            window.FrontierMonetization.showInterstitial('act1_boss_defeated');
+            showBossVictory(1);
+          } else if (eDef.boss === 2) {
+            state.boss2Defeated = true;
+            showBossVictory(2);
+          }
+          removeCard(target.id);
+        }
+      }
+    }
+  }
+  for (const e of enemies) {
+    const eDef = CARD_DEFS[e.type];
+    const target = units.find(u => Math.hypot(u.x - e.x, u.y - e.y) <= eDef.range);
+    if (target) {
+      e.atkCooldown -= dt;
+      if (e.atkCooldown <= 0) {
+        e.atkCooldown = 1.4;
+        target.hp -= eDef.atk;
+        renderCard(target);
+        if (target.hp <= 0) {
+          removeCard(target.id);
+          checkTotalWipe();
+        }
+      }
+    }
+  }
+
+  updateHUD();
+}, 200);
+
+boardEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.pan.scale})`;
+spawnCard('worker', 720, 460);
+spawnCard('tree', 600, 360);
+spawnCard('rock', 860, 360);
+spawnCard('bush', 720, 320);
+updateHUD();
+</script>
+</body>
+</html>
