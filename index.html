@@ -1454,7 +1454,8 @@ function inspectCard(card) {
   if (makeRecipes.length > 0) {
     html += `<div style="color:#fbbf24;font-weight:700;margin-top:6px">🔨 제작 레시피</div>`;
     makeRecipes.forEach(r => {
-      html += `<div>• ${isKnownResult ? formatRecipeText(r) : `? + ? = ${def.name}`}</div>`;
+      const unlocked = state.unlockedRecipes.has(r.id);
+      html += `<div>• ${unlocked ? formatRecipeText(r) : formatMaskedRecipeText(r, null, true)}</div>`;
     });
   }
 
@@ -1463,8 +1464,8 @@ function inspectCard(card) {
     html += `<div style="color:#9ca3af">• 다른 조합 재료로 쓰이지 않습니다.</div>`;
   } else {
     useRecipes.forEach(r => {
-      const unlocked = state.unlockedRecipes.has(r.id) || state.discovered.has(r.result);
-      html += `<div>• ${unlocked ? formatRecipeText(r) : `${def.name} + ? = ?`}</div>`;
+      const unlocked = state.unlockedRecipes.has(r.id);
+      html += `<div>• ${unlocked ? formatRecipeText(r) : formatMaskedRecipeText(r, card.type, false)}</div>`;
     });
   }
 
@@ -1817,19 +1818,30 @@ function dexSubtitle(d) {
 }
 
 function dexHint(k, d) {
-  const make = MASTER_RECIPES.find(r => r.result === k);
-  if (make) {
-    const parts = Object.entries(make.inputs).map(([ik, v]) => `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}×${v}`).join(' + ');
-    if (make.summonBoss) return `${parts} 조합으로 ${CARD_DEFS[k].name} 을(를) 소환할 수 있습니다. (${make.time}초)`;
-    return `${parts} 조합으로 제작할 수 있습니다.`;
-  }
-  if (d.boss) return '같은 막의 소환 건물과 유물을 조합해 직접 소환하는 보스입니다.';
-  if (d.cat === 'enemy') return '탐험 팩이나 3일마다 찾아오는 밤 야수로 출현합니다.';
-  if (d.cat === 'nature' || d.cat === 'mineral') return '개척 팩에서 나오는 자연 카드입니다.';
-  return `${CAT_LABEL[d.cat]} 계열 카드입니다. 팩을 열어 발견해 보세요.`;
+  return '아직 발견하지 못한 카드입니다. 팩을 열거나 카드를 조합해 직접 발견해 보세요.';
 }
 
-function recipeLine(r, hideTime = false) {
+function formatMaskedRecipeText(r, focusKey = null, showKnownResult = false) {
+  const parts = Object.keys(r.inputs).map(ik =>
+    ik === focusKey ? `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}` : '???'
+  ).join(' + ');
+  const out = showKnownResult
+    ? `${CARD_DEFS[r.result].icon}${CARD_DEFS[r.result].name}`
+    : '???';
+  return `${parts} → ${out}`;
+}
+
+function recipeLine(r, hideTime = false, focusKey = null, showKnownResult = false) {
+  const unlocked = state.unlockedRecipes.has(r.id);
+  if (!unlocked) {
+    const parts = Object.keys(r.inputs).map(ik =>
+      ik === focusKey ? `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}` : '???'
+    ).join(' + ');
+    const out = showKnownResult
+      ? `${CARD_DEFS[r.result].icon}${CARD_DEFS[r.result].name}`
+      : '???';
+    return `<div class="drecipe" style="color:#9ca3af">${parts} <span class="arrow">→</span> ${out} <span style="font-size:10px;opacity:.8">(미발견)</span></div>`;
+  }
   const parts = Object.entries(r.inputs)
     .map(([ik, v]) => `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}×${v}`)
     .join(' + ');
@@ -1891,8 +1903,7 @@ function renderDexDetail(k) {
         <span class="dhead-icon"><span class="dex-silhouette">${d.icon}</span></span>
         <div><strong>???</strong><small>${CAT_LABEL[d.cat]} · 미발견</small></div>
       </div>
-      <div class="dsection"><h4>미발견 카드</h4><p>아직 발견하지 못한 카드입니다. 팩을 열거나 조합해 보세요.</p></div>
-      <div class="dsection"><h4>힌트</h4><p>${dexHint(k, d)}</p></div>`;
+      <div class="dsection"><h4>미발견 카드</h4><p>${dexHint(k, d)}</p></div>`;
     return;
   }
 
@@ -1930,13 +1941,13 @@ function renderDexDetail(k) {
   }
   const summonRecipe = MASTER_RECIPES.find(r => r.result === k && r.summonBoss);
   if (summonRecipe) {
-    html += `<div class="dsection"><h4>🔮 소환 조합</h4>${recipeLine(summonRecipe)}</div>`;
+    html += `<div class="dsection"><h4>🔮 소환 조합</h4>${recipeLine(summonRecipe, false, null, true)}</div>`;
   }
   if (makes.length) {
-    html += `<div class="dsection"><h4>🔨 제작 레시피</h4>${makes.map(r => recipeLine(r)).join('')}</div>`;
+    html += `<div class="dsection"><h4>🔨 제작 레시피</h4>${makes.map(r => recipeLine(r, false, null, true)).join('')}</div>`;
   }
   html += `<div class="dsection"><h4>🧩 활용 조합 (${uses.length})</h4>` +
-    (uses.length ? uses.map(r => recipeLine(r)).join('') : `<p>다른 조합의 재료로 쓰이지 않습니다.</p>`) +
+    (uses.length ? uses.map(r => recipeLine(r, false, k, false)).join('') : `<p>다른 조합의 재료로 쓰이지 않습니다.</p>`) +
     `</div>`;
   box.innerHTML = html;
 }
