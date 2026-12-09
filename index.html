@@ -514,7 +514,8 @@
     <p style="font-size:12px;color:#d1d5db;line-height:1.5">
       • 강제 전면 광고 영구 제거<br>
       • 무료 보급·비상 식량·부활·정산 2배 혜택을 광고 없이 즉시 사용<br>
-      • 3배속 및 자동 자원 흡수 편의 기능 활성화
+      • 3배속(1x → 2x → 3x) 및 보드 전체 자동 자원 흡수 활성화<br>
+      • 자원 창고가 있으면 거리 제한 없이 창고로, 없으면 같은 자원끼리 최대 5장씩 자동 정리
     </p>
     <button class="btn gold" style="width:100%;justify-content:center" id="pass-toggle-btn" onclick="toggleNoAdsPass()">패스 활성화 / 상태 전환</button>
     <button class="btn danger" style="width:100%;justify-content:center;margin-top:8px" onclick="requestNewGame()">🔄 새 게임 (저장 초기화)</button>
@@ -555,8 +556,15 @@ const STACK_STEP = 28;
 const AGGRO_RANGE = 700;
 const SAVE_KEY = 'frontier_stack_save_v1';
 const WEAPON_RESULTS = new Set(['spear', 'bow', 'sword']);
-const TIDY_ORDER = ['wood', 'stone', 'iron_ore', 'iron_bar'];
-const TIDY_TYPES = new Set(TIDY_ORDER);
+const TIDY_ORDER = ['wood', 'stone', 'iron_ore', 'iron_bar', 'berry', 'bread', 'meat'];
+const TIDY_TYPES = new Set(['wood', 'stone', 'iron_ore', 'iron_bar']);
+const VIP_TIDY_TYPES = new Set(['wood', 'stone', 'iron_ore', 'iron_bar', 'berry', 'bread', 'meat']);
+const EXPEDITION_CATS = new Set(['unit', 'gear', 'food']);
+
+function isExpeditionCard(card) {
+  const def = CARD_DEFS[card.type];
+  return !!def && EXPEDITION_CATS.has(def.cat);
+}
 
 const CARD_ROLE = {
   worker: '채집과 제작의 중심 일꾼. 자연·광물 카드 옆에 두면 자원을 캐고, 건물·장비·병력 조합의 인력으로 소모됩니다. 밤마다 식량 2를 먹습니다.',
@@ -573,10 +581,14 @@ const CARD_ROLE = {
   berry: '식량 1. 덤불에서 채집하거나 밭과 일꾼으로 생산합니다.',
   bread: '식량 3. 열매 2개를 모닥불에 구우면 완성됩니다.',
   meat: '식량 4. 늑대를 잡으면 떨어집니다.',
-  tree: '통나무를 주는 자연 카드. 일꾼을 붙이면 4초마다 통나무가 하나씩 나옵니다.',
-  rock: '돌을 주는 광물 카드. 일꾼을 붙이면 4초마다 돌이 하나씩 나옵니다.',
-  bush: '열매를 주는 자연 카드. 일꾼을 붙이면 3초마다 열매가 하나씩 나옵니다.',
-  iron_vein: '철광석을 주는 광물 카드. 일꾼을 붙이면 5초마다 철광석이 하나씩 나옵니다.',
+  tree: '통나무를 주는 자연 카드. 일꾼을 붙이면 4초마다 통나무가 하나씩 나오고, 5회 채집하면 고갈되어 사라집니다.',
+  rock: '돌을 주는 광물 카드. 일꾼을 붙이면 4초마다 돌이 하나씩 나오고, 5회 채집하면 고갈되어 사라집니다.',
+  bush: '열매를 주는 자연 카드. 일꾼을 붙이면 3초마다 열매가 하나씩 나오고, 4회 채집하면 고갈되어 사라집니다.',
+  iron_vein: '철광석을 주는 광물 카드. 일꾼을 붙이면 5초마다 철광석이 하나씩 나오고, 4회 채집하면 고갈되어 사라집니다.',
+  dragon_altar: '고대 화룡을 부르는 제단. 돌·철괴·일꾼으로 짓고, 용의 인장을 얹으면 화룡이 강림합니다.',
+  dragon_seal: '화룡 소환 2단계 유물. 철검 1 + 구운 고기 2 + 일꾼 1을 조합해 만듭니다. 화룡의 제단 위에 올리면 고대 화룡이 강림합니다.',
+  abyss_lighthouse: '유령 선장을 불러들이는 등대. 통나무·돌·철괴·일꾼으로 짓고, 저주받은 나침반을 얹으면 유령 선장이 강림합니다.',
+  cursed_compass: '유령 선장 소환 2단계 유물. 구운 고기 2 + 나무 창 1 + 일꾼 1을 조합해 만듭니다. 유령 등대 위에 올리면 유령 선장이 강림합니다.',
   campfire: '불꽃을 유지하는 시설. 요리·제련 조합의 필수 건물입니다.',
   hut: '개척자의 거처. 빵과 조합하면 일꾼을 다시 불러옵니다.',
   depot: '자원 창고. 주변에 흩어진 자원을 옆으로 자동 정리합니다.',
@@ -586,7 +598,7 @@ const CARD_ROLE = {
   wolf: '빠른 야생 늑대. 가까운 아군이나 건물을 물어뜯고, 쓰러지면 구운 고기를 남깁니다.',
   goblin: '약탈자 고블린. 쓰러지면 철광석을 남깁니다.',
   dragon: '1막 보스. 체력 110·공격력 12로 아군 진영을 태웁니다. 격파하면 철검을 남깁니다.',
-  kraken: '2막 최종 보스. 체력 160·공격력 15. 격파하면 기사를 남깁니다.'
+  ghost_captain: '2막 최종 보스. 군도를 떠도는 저주받은 해적왕. 체력 160·공격력 15. 격파하면 기사를 남깁니다.'
 };
 
 const BUILDING_EFFECT = {
@@ -595,7 +607,9 @@ const BUILDING_EFFECT = {
   farm: '밭 + 일꾼 = 열매 2개를 4초마다 생산합니다. 일꾼은 유지됩니다.',
   watchtower: '사거리 280 안의 적을 1.4초마다 공격력 4로 자동 저격합니다 (레이저 사격). 카드를 탭하면 사거리 링이 표시됩니다.',
   smithy: '보드에 1개만 있어도 모든 아군 유닛 공격력 +2, 무기(나무 창·사냥활·철검) 제작 시간 30% 단축.',
-  depot: '주변 260px 안의 떨어진 자원(통나무·돌·철광석·철괴)을 창고 옆으로 자동으로 모아 정리합니다. 드래그 중이거나 조합 중인 스택은 건드리지 않습니다.'
+  dragon_altar: '고대 화룡 소환 1단계. 용의 인장을 제단 위에 겹치면 4초 뒤에 고대 화룡이 강림합니다. 제단은 소모되지 않아 다시 소환할 수 있습니다.',
+  abyss_lighthouse: '유령 선장 소환 1단계. 저주받은 나침반을 등대 위에 겹치면 4초 뒤에 유령 선장이 강림합니다. 등대는 소모되지 않습니다.',
+  depot: '주변 260px 안의 떨어진 자원(통나무·돌·철광석·철괴)을 창고 옆으로 자동으로 모아 정리합니다. 드래그 중이거나 조합 중인 스택은 건드리지 않습니다. (👑 패스 활성화 시 거리 제한 없이 모든 자원·식량을 0.5초마다 흡수)'
 };
 
 const CAT_ICON = { unit: '🧑', building: '🏠', resource: '🪵', food: '🍖', gear: '⚔️', enemy: '👺', nature: '🌲', mineral: '⛏️' };
@@ -615,20 +629,24 @@ const CARD_DEFS = {
   berry:       { name: '열매', icon: '🍒', cat: 'food', food: 1, sell: 1 },
   bread:       { name: '빵', icon: '🍞', cat: 'food', food: 3, sell: 2 },
   meat:        { name: '구운 고기', icon: '🍖', cat: 'food', food: 4, sell: 3 },
-  tree:        { name: '나무', icon: '🌲', cat: 'nature', harvest: 'wood', time: 4, sell: 0 },
-  rock:        { name: '바위', icon: '🪨', cat: 'mineral', harvest: 'stone', time: 4, sell: 0 },
-  bush:        { name: '열매 덤불', icon: '🌿', cat: 'nature', harvest: 'berry', time: 3, sell: 0 },
-  iron_vein:   { name: '철광맥', icon: '⛏️', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0 },
+  tree:        { name: '나무', icon: '🌲', cat: 'nature', harvest: 'wood', time: 4, sell: 0, maxUses: 5 },
+  rock:        { name: '바위', icon: '🪨', cat: 'mineral', harvest: 'stone', time: 4, sell: 0, maxUses: 5 },
+  bush:        { name: '열매 덤불', icon: '🌿', cat: 'nature', harvest: 'berry', time: 3, sell: 0, maxUses: 4 },
+  iron_vein:   { name: '철광맥', icon: '⛏️', cat: 'mineral', harvest: 'iron_ore', time: 5, sell: 0, maxUses: 4 },
   campfire:    { name: '모닥불', icon: '🔥', cat: 'building', hp: 25, sell: 2 },
   hut:         { name: '오두막', icon: '🛖', cat: 'building', hp: 42, sell: 4 },
   depot:       { name: '자원 창고', icon: '🏚️', cat: 'building', hp: 46, sell: 5 },
   farm:        { name: '밭', icon: '🌾', cat: 'building', hp: 34, sell: 4 },
   watchtower:  { name: '감시탑', icon: '🗼', cat: 'building', hp: 40, atk: 4, range: 280, interval: 1.4, sell: 5 },
   smithy:      { name: '대장간', icon: '⚒️', cat: 'building', hp: 48, sell: 6 },
+  dragon_altar:      { name: '화룡의 제단', icon: '🛕', cat: 'building', hp: 60, sell: 0 },
+  dragon_seal:       { name: '용의 인장', icon: '🧿', cat: 'gear', sell: 0 },
+  abyss_lighthouse:  { name: '유령 등대', icon: '🕯️', cat: 'building', hp: 60, sell: 0 },
+  cursed_compass:    { name: '저주받은 나침반', icon: '🧭', cat: 'gear', sell: 0 },
   wolf:        { name: '야생 늑대', icon: '🐺', cat: 'enemy', hp: 18, atk: 4, range: 65, drop: 'meat' },
   goblin:      { name: '고블린', icon: '👺', cat: 'enemy', hp: 26, atk: 5, range: 65, drop: 'iron_ore' },
   dragon:      { name: '고대 화룡', icon: '🐉', cat: 'enemy', hp: 110, atk: 12, range: 90, drop: 'sword', boss: 1 },
-  kraken:      { name: '심연의 크라켄', icon: '🦑', cat: 'enemy', hp: 160, atk: 15, range: 100, drop: 'knight', boss: 2 }
+  ghost_captain: { name: '유령 선장', icon: '🏴‍☠️', cat: 'enemy', hp: 160, atk: 15, range: 100, drop: 'knight', boss: 2 }
 };
 
 const MASTER_RECIPES = [
@@ -647,7 +665,13 @@ const MASTER_RECIPES = [
   { id: 'r_spearman',   result: 'spearman',   inputs: { worker: 1, spear: 1 }, time: 2 },
   { id: 'r_archer',     result: 'archer',     inputs: { worker: 1, bow: 1 }, time: 2 },
   { id: 'r_knight',     result: 'knight',     inputs: { worker: 1, sword: 1 }, time: 2 },
-  { id: 'r_recruit',    result: 'worker',     inputs: { hut: 1, bread: 1 }, keepBuilding: 'hut', time: 4 }
+  { id: 'r_recruit',    result: 'worker',     inputs: { hut: 1, bread: 1 }, keepBuilding: 'hut', time: 4 },
+  { id: 'r_dragon_altar', result: 'dragon_altar', inputs: { stone: 3, iron_bar: 2, worker: 1 }, keepWorker: true, time: 4 },
+  { id: 'r_dragon_seal', result: 'dragon_seal', inputs: { sword: 1, meat: 2, worker: 1 }, keepWorker: true, time: 4 },
+  { id: 'r_summon_dragon', result: 'dragon', inputs: { dragon_altar: 1, dragon_seal: 1 }, keepBuilding: 'dragon_altar', summonBoss: true, time: 4 },
+  { id: 'r_abyss_lighthouse', result: 'abyss_lighthouse', inputs: { wood: 3, stone: 3, iron_bar: 1, worker: 1 }, keepWorker: true, time: 5 },
+  { id: 'r_cursed_compass', result: 'cursed_compass', inputs: { meat: 2, spear: 1, worker: 1 }, keepWorker: true, time: 4 },
+  { id: 'r_summon_ghost_captain', result: 'ghost_captain', inputs: { abyss_lighthouse: 1, cursed_compass: 1 }, keepBuilding: 'abyss_lighthouse', summonBoss: true, time: 4 }
 ].sort((a, b) => {
   const sumA = Object.values(a.inputs).reduce((s, v) => s + v, 0);
   const sumB = Object.values(b.inputs).reduce((s, v) => s + v, 0);
@@ -660,7 +684,8 @@ const QUESTS = [
   { id: 'q3', text: '자원 창고 또는 오두막 건설', reward: 5, check: s => s.discovered.has('depot') || s.discovered.has('hut') },
   { id: 'q4', text: '밭 건설하여 식량 생산 기반 마련', reward: 5, check: s => s.discovered.has('farm') },
   { id: 'q5', text: '전투 병력(창병/궁수/기사) 양성', reward: 6, check: s => s.discovered.has('spearman') || s.discovered.has('archer') || s.discovered.has('knight') },
-  { id: 'q6', text: '1막 보스 [고대 화룡] 격파', reward: 12, check: s => s.boss1Defeated }
+  { id: 'q6', text: '화룡의 제단 + 용의 인장 조합으로 [고대 화룡] 소환·격파', reward: 12, check: s => s.boss1Defeated },
+  { id: 'q7', text: '유령 등대 + 저주받은 나침반 조합으로 [유령 선장] 소환·격파', reward: 15, check: s => s.boss2Defeated }
 ];
 
 const AudioFX = {
@@ -722,6 +747,8 @@ function createInitialState() {
     boss1Defeated: false,
     boss2Defeated: false,
     actConfirmStep: 0,
+    actBoards: { 1: null, 2: null },
+    visitedActs: new Set([1]),
     pan: { x: 0, y: 0, scale: 1 }
   };
 }
@@ -778,6 +805,10 @@ function spawnCard(type, x, y, skipDiscover = false) {
     progress: 0,
     atkCooldown: 0
   };
+  if (def.maxUses) {
+    card.uses = def.maxUses;
+    card.maxUses = def.maxUses;
+  }
   state.cards.push(card);
   if (!skipDiscover) state.discovered.add(type);
   renderCard(card);
@@ -818,7 +849,12 @@ function renderCard(card) {
   if (!draggingIds.has(card.id)) el.style.zIndex = String(100 + Math.max(0, Math.round(card.y)));
   el.style.left = Math.round(card.x) + 'px';
   el.style.top = Math.round(card.y) + 'px';
-  const hpText = def.hp ? `❤️${Math.max(0, Math.ceil(card.hp))}` : (def.food ? `🍖+${def.food}` : (def.sell ? `🪙${def.sell}` : ''));
+  let hpText;
+  if (def.hp) hpText = `❤️${Math.max(0, Math.ceil(card.hp))}`;
+  else if (def.food) hpText = `🍖+${def.food}`;
+  else if (def.sell) hpText = `🪙${def.sell}`;
+  else hpText = '';
+  if (def.maxUses) hpText = `⛏️${card.uses ?? def.maxUses}/${card.maxUses || def.maxUses}`;
   const atkText = def.atk ? `⚔️${def.atk}` : '';
   el.innerHTML = `
     <div class="card-header"><span>${def.name}</span><span>${hpText}</span></div>
@@ -1010,19 +1046,24 @@ function moveEnemyToward(enemy, eDef, targets, dt) {
 }
 
 function tidyDepots(dt) {
+  const pass = window.FrontierMonetization.noAdsPass;
   depotTimer -= dt;
   if (depotTimer > 0) return;
-  depotTimer = 1.6;
+  depotTimer = pass ? 0.5 : 1.6;
+  const types = pass ? VIP_TIDY_TYPES : TIDY_TYPES;
   const depots = state.cards.filter(c => c.type === 'depot' && c.hp > 0);
-  if (!depots.length) return;
   const busy = new Set(draggingIds);
   for (const stack of getStacks()) {
     if (!matchRecipe(stack)) continue;
     stack.forEach(c => busy.add(c.id));
   }
+  if (!depots.length) {
+    if (pass) autoStackLoose(types, busy);
+    return;
+  }
   for (const depot of depots) {
     const loose = state.cards
-      .filter(c => TIDY_TYPES.has(c.type) && !busy.has(c.id) && Math.hypot(c.x - depot.x, c.y - depot.y) <= 260)
+      .filter(c => types.has(c.type) && !busy.has(c.id) && (pass || Math.hypot(c.x - depot.x, c.y - depot.y) <= 260))
       .sort((a, b) => TIDY_ORDER.indexOf(a.type) - TIDY_ORDER.indexOf(b.type) || a.y - b.y);
     loose.forEach((c, i) => {
       const tx = Math.round(depot.x + 118 + (i % 2) * 16);
@@ -1030,6 +1071,38 @@ function tidyDepots(dt) {
       if (Math.abs(c.x - tx) < 2 && Math.abs(c.y - ty) < 2) return;
       moveCardTo(c, tx, ty);
     });
+  }
+}
+
+/* VIP 자동 자원 흡수: 창고가 없을 때 같은 종류끼리 최대 5장씩 모아 정리 */
+function autoStackLoose(types, busy) {
+  const groups = [];
+  for (const stack of getStacks()) {
+    if (stack.some(c => busy.has(c.id) || !types.has(c.type))) continue;
+    groups.push(stack);
+  }
+  if (!groups.length) return;
+  const byType = new Map();
+  for (const g of groups) {
+    for (const c of g) {
+      if (!byType.has(c.type)) byType.set(c.type, []);
+      byType.get(c.type).push(c);
+    }
+  }
+  const fire = state.cards.find(c => c.type === 'campfire' && c.hp > 0);
+  const anchorX = Math.max(40, Math.min(BOARD_W - 1000, fire ? fire.x + 150 : BOARD_CENTER_X - 420));
+  const anchorY = Math.max(120, Math.min(BOARD_H - 340, fire ? fire.y : BOARD_CENTER_Y + 120));
+  const order = [...byType.keys()].sort((a, b) => TIDY_ORDER.indexOf(a) - TIDY_ORDER.indexOf(b));
+  let col = 0;
+  for (const type of order) {
+    const cards = byType.get(type).sort((a, b) => a.y - b.y || a.x - b.x);
+    cards.forEach((c, i) => {
+      const tx = Math.round(anchorX + (col + Math.floor(i / 5)) * 124);
+      const ty = Math.round(anchorY + (i % 5) * STACK_STEP);
+      if (Math.abs(c.x - tx) < 2 && Math.abs(c.y - ty) < 2) return;
+      moveCardTo(c, tx, ty);
+    });
+    col += Math.max(1, Math.ceil(cards.length / 5));
   }
 }
 
@@ -1059,33 +1132,88 @@ function getCameraCenter() {
 function matchRecipe(stack) {
   const counts = {};
   for (const c of stack) counts[c.type] = (counts[c.type] || 0) + 1;
-  for (const r of MASTER_RECIPES) {
-    let ok = true;
-    for (const [k, v] of Object.entries(r.inputs)) {
-      if ((counts[k] || 0) < v) { ok = false; break; }
+  /* 보스 소환 조합이 다른 잔여 재료 레시피보다 우선한다 */
+  for (const summonPass of [true, false]) {
+    for (const r of MASTER_RECIPES) {
+      if (!!r.summonBoss !== summonPass) continue;
+      let ok = true;
+      for (const [k, v] of Object.entries(r.inputs)) {
+        if ((counts[k] || 0) < v) { ok = false; break; }
+      }
+      if (ok) return r;
     }
-    if (ok) return r;
   }
   return null;
 }
 
+/* ── 보스 소환 조합 배지 ────────────────────── */
+function attachBadge(card, text) {
+  const el = document.getElementById('card-' + card.id);
+  if (!el) return;
+  const badge = document.createElement('div');
+  badge.className = 'stack-badge';
+  badge.textContent = text;
+  el.appendChild(badge);
+}
+
 /* ── 저장 / 이어하기 ───────────────────────────── */
+function serializeCard(c) {
+  const def = CARD_DEFS[c.type];
+  const out = {
+    id: c.id,
+    type: c.type,
+    x: Math.round(c.x),
+    y: Math.round(c.y),
+    hp: Math.round(c.hp * 10) / 10,
+    maxHp: c.maxHp
+  };
+  if (def && def.maxUses) {
+    out.uses = Number.isFinite(c.uses) ? c.uses : def.maxUses;
+    out.maxUses = c.maxUses || def.maxUses;
+  }
+  return out;
+}
+
+const LEGACY_TYPE_MAP = { kraken: 'ghost_captain', kraken_bait: 'cursed_compass', altar1: 'dragon_altar', altar2: 'abyss_lighthouse' };
+
+function deserializeCard(c) {
+  if (!c) return null;
+  const type = LEGACY_TYPE_MAP[c.type] || c.type;
+  if (!CARD_DEFS[type]) return null;
+  const def = CARD_DEFS[type];
+  const maxHp = def.hp || 10;
+  const card = {
+    id: Number.isFinite(c.id) ? c.id : nextId++,
+    type,
+    x: Math.max(20, Math.min(BOARD_W - 140, Number(c.x) || BOARD_CENTER_X)),
+    y: Math.max(70, Math.min(BOARD_H - 160, Number(c.y) || BOARD_CENTER_Y)),
+    hp: Number.isFinite(c.hp) ? c.hp : maxHp,
+    maxHp,
+    progress: 0,
+    atkCooldown: 0
+  };
+  if (def.maxUses) {
+    card.uses = Number.isFinite(c.uses) ? Math.max(1, Math.min(def.maxUses, Math.round(c.uses))) : def.maxUses;
+    card.maxUses = def.maxUses;
+  }
+  return card;
+}
+
 function saveGame() {
   try {
     const data = {
-      v: 1,
+      v: 2,
       act: state.act,
       day: state.day,
       dayTimer: Math.round(state.dayTimer * 10) / 10,
       gold: state.gold,
-      cards: state.cards.map(c => ({
-        id: c.id,
-        type: c.type,
-        x: Math.round(c.x),
-        y: Math.round(c.y),
-        hp: Math.round(c.hp * 10) / 10,
-        maxHp: c.maxHp
-      })),
+      speed: state.speed,
+      cards: state.cards.map(serializeCard),
+      actBoards: {
+        1: Array.isArray(state.actBoards[1]) ? state.actBoards[1].map(serializeCard) : null,
+        2: Array.isArray(state.actBoards[2]) ? state.actBoards[2].map(serializeCard) : null
+      },
+      visitedActs: [...state.visitedActs],
       discovered: [...state.discovered],
       unlockedRecipes: [...state.unlockedRecipes],
       completedQuests: [...state.completedQuests],
@@ -1126,20 +1254,18 @@ function loadGame() {
     state.boss2Defeated = !!d.boss2Defeated;
     state.harvestedBerry = !!d.harvestedBerry;
     window.FrontierMonetization.noAdsPass = !!d.noAdsPass;
-    state.cards = d.cards.filter(c => c && CARD_DEFS[c.type]).map(c => {
-      const def = CARD_DEFS[c.type];
-      const maxHp = def.hp || 10;
-      return {
-        id: c.id,
-        type: c.type,
-        x: Math.max(20, Math.min(BOARD_W - 140, Number(c.x) || BOARD_CENTER_X)),
-        y: Math.max(70, Math.min(BOARD_H - 160, Number(c.y) || BOARD_CENTER_Y)),
-        hp: Number.isFinite(c.hp) ? c.hp : maxHp,
-        maxHp,
-        progress: 0,
-        atkCooldown: 0
-      };
-    }).filter(c => c.hp > 0);
+    state.cards = (Array.isArray(d.cards) ? d.cards : []).map(deserializeCard).filter(c => c && c.hp > 0);
+    state.actBoards = { 1: null, 2: null };
+    if (d.actBoards && typeof d.actBoards === 'object') {
+      for (const a of [1, 2]) {
+        const arr = d.actBoards[a] || d.actBoards[String(a)];
+        if (Array.isArray(arr)) state.actBoards[a] = arr.map(deserializeCard).filter(c => c && c.hp > 0);
+      }
+    }
+    state.visitedActs = new Set(Array.isArray(d.visitedActs) ? d.visitedActs.filter(a => a === 1 || a === 2) : [1]);
+    state.visitedActs.add(state.act);
+    state.speed = Number.isFinite(d.speed) ? Math.min(3, Math.max(1, Math.round(d.speed))) : 1;
+    if (state.speed === 3 && !window.FrontierMonetization.noAdsPass) state.speed = 2;
     nextId = Number.isFinite(d.nextId) ? d.nextId : (state.cards.reduce((m, c) => Math.max(m, c.id), 0) + 1);
     if (d.pan) {
       state.pan.x = Number(d.pan.x) || 0;
@@ -1308,6 +1434,7 @@ function inspectCard(card) {
   if (def.range) stats.push(`🎯 ${def.range}px`);
   if (def.interval) stats.push(`⏱ ${def.interval}초`);
   if (def.sell) stats.push(`🪙 ${def.sell}`);
+  if (def.maxUses) stats.push(`⛏️ ${Number.isFinite(card.uses) ? card.uses : def.maxUses}/${card.maxUses || def.maxUses}`);
   if (stats.length) {
     html += `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">${stats.map(s => `<span class="list-item" style="margin:0;padding:3px 8px;font-size:11px">${s}</span>`).join('')}</div>`;
   }
@@ -1317,6 +1444,11 @@ function inspectCard(card) {
   if (BUILDING_EFFECT[card.type]) {
     html += `<div style="color:#fbbf24;font-weight:700;margin-top:4px">🏰 건물 고유 효과</div>
       <div style="color:#d1d5db;line-height:1.45">${BUILDING_EFFECT[card.type]}</div>`;
+  }
+  const summonRecipe = MASTER_RECIPES.find(r => r.result === card.type && r.summonBoss);
+  if (summonRecipe) {
+    html += `<div style="color:#f87171;font-weight:700;margin-top:6px">🔮 소환 조합</div>
+      <div style="color:#d1d5db;line-height:1.45">${formatRecipeText(summonRecipe)} (${summonRecipe.time}초) — 보드에 같은 보스가 있으면 중복 소환되지 않습니다.</div>`;
   }
 
   if (makeRecipes.length > 0) {
@@ -1414,8 +1546,22 @@ function togglePause() {
 }
 
 function toggleSpeed() {
-  state.speed = state.speed === 1 ? 2 : 1;
-  document.getElementById('speed-btn').textContent = state.speed === 1 ? '▶️ 1x' : '⏩ 2x';
+  const pass = window.FrontierMonetization.noAdsPass;
+  if (pass) {
+    state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 3 : 1);
+  } else {
+    state.speed = state.speed === 1 ? 2 : 1;
+    if (state.speed === 2) showToast('👑 광고 제거 패스로 3배속이 열립니다.');
+  }
+  updateSpeedButton();
+  saveGame();
+}
+
+function updateSpeedButton() {
+  const btn = document.getElementById('speed-btn');
+  if (!btn) return;
+  btn.textContent = state.speed === 3 ? '⏩ 3x' : (state.speed === 2 ? '⏩ 2x' : '▶️ 1x');
+  btn.classList.toggle('active', state.speed !== 1);
 }
 
 window.addEventListener('keydown', e => {
@@ -1440,14 +1586,76 @@ function handleActSwitch() {
     return;
   }
   state.actConfirmStep = 0;
-  state.act = state.act === 1 ? 2 : 1;
-  updateActButton();
-  showToast(state.act === 2 ? '⛵ 2막 군도로 원정을 떠났습니다!' : '🏝️ 1막 본섬으로 귀환했습니다.');
-  if (state.act === 2 && !state.cards.some(c => c.type === 'kraken')) {
-    spawnCard('kraken', BOARD_CENTER_X + 340, BOARD_CENTER_Y - 120);
+  switchAct();
+}
+
+function seedAct2Board() {
+  const cx = BOARD_CENTER_X;
+  const cy = BOARD_CENTER_Y;
+  const layout = [
+    ['tree', cx - 330, cy - 170],
+    ['tree', cx - 330, cy + 40],
+    ['rock', cx + 150, cy - 210],
+    ['bush', cx - 60, cy - 250],
+    ['bush', cx + 40, cy + 200],
+    ['iron_vein', cx + 320, cy + 70],
+    ['campfire', cx - 60, cy + 30]
+  ];
+  for (const [type, x, y] of layout) {
+    const spot = findFreeSpot(x, y);
+    spawnCard(type, spot.x, spot.y);
   }
+  if (!state.cards.some(c => CARD_DEFS[c.type].cat === 'unit')) {
+    const spot = findFreeSpot(cx - 54, cy - 20);
+    spawnCard('worker', spot.x, spot.y);
+  }
+}
+
+function switchAct() {
+  const from = state.act;
+  const to = from === 1 ? 2 : 1;
+  closeInspector();
+  const going = state.cards.filter(isExpeditionCard);
+  const stay = state.cards.filter(c => !isExpeditionCard(c));
+  stay.forEach(c => {
+    const el = document.getElementById('card-' + c.id);
+    if (el) el.remove();
+  });
+  state.actBoards[from] = stay;
+  state.cards = going;
+  state.act = to;
+  const saved = state.actBoards[to];
+  state.actBoards[to] = null;
+  if (Array.isArray(saved) && saved.length) state.cards = going.concat(saved);
+
+  /* 원정대(아군·장비·식량)는 새 섬에서 겹치지 않게 재배치 */
+  for (const c of going) {
+    const idx = state.cards.indexOf(c);
+    if (idx !== -1) state.cards.splice(idx, 1);
+    const spot = findFreeSpot(c.x, c.y);
+    c.x = spot.x;
+    c.y = spot.y;
+    state.cards.push(c);
+  }
+
+  const firstVisit = !state.visitedActs.has(to);
+  state.visitedActs.add(to);
+  if (to === 2 && firstVisit) seedAct2Board();
+
+  boardEl.innerHTML = '';
+  state.cards.forEach(renderCard);
+  updateActButton();
+  updateSpeedButton();
+  centerOnCards();
   updateHUD();
   saveGame();
+  if (to === 2) {
+    showToast(firstVisit
+      ? '⛵ 2막 군도 개척 시작! 통나무3+돌3+철괴1+일꾼 → 유령 등대, 고기2+나무창+일꾼 → 저주받은 나침반을 조합하면 유령 선장이 강림합니다.'
+      : '⛵ 2막 군도로 원정을 떠났습니다!');
+  } else {
+    showToast('🏝️ 1막 본섬으로 귀환했습니다.');
+  }
 }
 
 function updateHUD() {
@@ -1482,6 +1690,7 @@ function updateBuffPill() {
   const towers = state.cards.filter(c => c.type === 'watchtower' && c.hp > 0).length;
   if (towers) parts.push(`🗼 감시탑 ${towers}`);
   if (state.cards.some(c => c.type === 'depot' && c.hp > 0)) parts.push('🏚️ 자원 정리');
+  if (window.FrontierMonetization.noAdsPass) parts.push('👑 VIP 3x·자동흡수');
   const el = document.getElementById('buff-pill');
   if (!el) return;
   el.textContent = parts.join(' · ');
@@ -1490,7 +1699,8 @@ function updateBuffPill() {
 
 function openModal(id) {
   if (id === 'quest-modal') {
-    document.getElementById('quest-list').innerHTML = QUESTS.map(q => {
+    const guide = `<div class="list-item" style="display:block;line-height:1.6;background:#2b2418;border-color:#b45309;color:#fde68a">🛕 <b>보스는 3단계 조합으로 직접 소환</b><br><b>1막 · 고대 화룡</b><br>① 🪨돌×3 + 🧱철괴×2 + 🧑일꾼 → 🛕화룡의 제단<br>② ⚔️철검×1 + 🍖구운고기×2 + 🧑일꾼 → 🧿용의 인장<br>③ 🛕화룡의 제단 + 🧿용의 인장 → 🐉고대 화룡<br><b>2막 · 유령 선장</b><br>① 🪵통나무×3 + 🪨돌×3 + 🧱철괴×1 + 🧑일꾼 → 🕯️유령 등대<br>② 🍖구운고기×2 + 🔱나무 창×1 + 🧑일꾼 → 🧭저주받은 나침반<br>③ 🕯️유령 등대 + 🧭저주받은 나침반 → 🏴‍☠️유령 선장<br><span style="color:#d1d5db">소환 건물은 소모되지 않고, 보드에 같은 보스가 있으면 중복 소환되지 않습니다. 적·보스는 섬을 넘어오지 않고, 원정대(아군·장비·식량)만 함께 이동합니다.</span></div>`;
+    document.getElementById('quest-list').innerHTML = guide + QUESTS.map(q => {
       const done = state.completedQuests.has(q.id);
       return `<div class="list-item" style="opacity:${done ? 0.65 : 1}">
         <span>${done ? '✅' : '⬜'} ${q.text}</span>
@@ -1510,8 +1720,15 @@ function closeModals() {
 }
 
 function toggleNoAdsPass() {
-  window.FrontierMonetization.noAdsPass = !window.FrontierMonetization.noAdsPass;
-  showToast(window.FrontierMonetization.noAdsPass ? '👑 광고 제거 & 편의 패스 활성화!' : '패스가 비활성화되었습니다.');
+  const pass = window.FrontierMonetization.noAdsPass = !window.FrontierMonetization.noAdsPass;
+  if (pass) {
+    showToast('👑 광고 제거 & 편의 패스 활성화! 3배속·자동 자원 흡수가 열렸습니다.');
+  } else {
+    if (state.speed === 3) state.speed = 2;
+    showToast('패스가 비활성화되었습니다. (3배속 잠금)');
+  }
+  updateSpeedButton();
+  updateBuffPill();
   saveGame();
 }
 
@@ -1535,10 +1752,8 @@ function resolveNight() {
   }
   state.day++;
   state.dayTimer = DAY_DURATION;
-  if (state.day === 7 && state.act === 1 && !state.boss1Defeated && !state.cards.some(c => c.type === 'dragon')) {
-    const spot = findFreeSpot(BOARD_CENTER_X + 320, BOARD_CENTER_Y - 120);
-    spawnCard('dragon', spot.x, spot.y);
-    showToast('🐉 1막 보스 [고대 화룡]이 출현했습니다!');
+  if (state.day === 7) {
+    showToast('🛕 보스는 스스로 찾아오지 않습니다. 제단·등대를 만들고 인장·나침반을 조합해 직접 소환하세요.');
   } else if (state.day % 3 === 0) {
     const spot = findFreeSpot(BOARD_CENTER_X + 300, BOARD_CENTER_Y + 40);
     spawnCard('wolf', spot.x, spot.y);
@@ -1596,7 +1811,7 @@ function dexSubtitle(d) {
   if (d.cat === 'unit') return `${d.hp}❤️ ${d.atk}⚔️`;
   if (d.cat === 'enemy') return `${d.hp}❤️ ${d.atk}⚔️`;
   if (d.cat === 'building') return d.atk ? `${d.hp}❤️ ${d.atk}⚔️` : `${d.hp}❤️`;
-  if (d.harvest) return `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}`;
+  if (d.harvest) return `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}×${d.maxUses}`;
   if (d.sell) return `🪙${d.sell}`;
   return CAT_LABEL[d.cat];
 }
@@ -1605,9 +1820,11 @@ function dexHint(k, d) {
   const make = MASTER_RECIPES.find(r => r.result === k);
   if (make) {
     const parts = Object.entries(make.inputs).map(([ik, v]) => `${CARD_DEFS[ik].icon}${CARD_DEFS[ik].name}×${v}`).join(' + ');
+    if (make.summonBoss) return `${parts} 조합으로 ${CARD_DEFS[k].name} 을(를) 소환할 수 있습니다. (${make.time}초)`;
     return `${parts} 조합으로 제작할 수 있습니다.`;
   }
-  if (d.cat === 'enemy') return '탐험 팩이나 7일차 밤에 출현하는 적입니다.';
+  if (d.boss) return '같은 막의 소환 건물과 유물을 조합해 직접 소환하는 보스입니다.';
+  if (d.cat === 'enemy') return '탐험 팩이나 3일마다 찾아오는 밤 야수로 출현합니다.';
   if (d.cat === 'nature' || d.cat === 'mineral') return '개척 팩에서 나오는 자연 카드입니다.';
   return `${CAT_LABEL[d.cat]} 계열 카드입니다. 팩을 열어 발견해 보세요.`;
 }
@@ -1692,6 +1909,7 @@ function renderDexDetail(k) {
   if (d.foodNeed) stats.push(['🍖 소모', d.foodNeed + '/일']);
   if (d.sell) stats.push(['🪙 판매', d.sell]);
   if (d.harvest) stats.push(['⛏ 결과', `${CARD_DEFS[d.harvest].icon}${CARD_DEFS[d.harvest].name}`]);
+  if (d.maxUses) stats.push(['⛏️ 채집 횟수', `${d.maxUses}회`]);
   if (d.time) stats.push(['⏳ 채집', d.time + '초']);
   if (d.drop) stats.push(['🎁 보상', `${CARD_DEFS[d.drop].icon}${CARD_DEFS[d.drop].name}`]);
 
@@ -1709,6 +1927,10 @@ function renderDexDetail(k) {
   }
   if (BUILDING_EFFECT[k]) {
     html += `<div class="dsection"><h4>🏰 건물 고유 효과</h4><p>${BUILDING_EFFECT[k]}</p></div>`;
+  }
+  const summonRecipe = MASTER_RECIPES.find(r => r.result === k && r.summonBoss);
+  if (summonRecipe) {
+    html += `<div class="dsection"><h4>🔮 소환 조합</h4>${recipeLine(summonRecipe)}</div>`;
   }
   if (makes.length) {
     html += `<div class="dsection"><h4>🔨 제작 레시피</h4>${makes.map(r => recipeLine(r)).join('')}</div>`;
@@ -1744,7 +1966,8 @@ function startNewGame() {
   document.getElementById('event-modal').style.display = 'none';
   document.getElementById('pause-btn').textContent = '⏸️ 정지';
   document.getElementById('pause-btn').classList.remove('paused');
-  document.getElementById('speed-btn').textContent = '▶️ 1x';
+  state.speed = 1;
+  updateSpeedButton();
   window.FrontierMonetization.noAdsPass = false;
   updateActButton();
   seedInitialBoard();
@@ -1879,6 +2102,15 @@ setInterval(() => {
     const recipe = matchRecipe(stack);
     if (recipe) {
       const top = stack[0];
+      if (recipe.summonBoss) {
+        const bossDef = CARD_DEFS[recipe.result];
+        if (state.cards.some(c => c.type === recipe.result && c.hp > 0)) {
+          top.progress = 0;
+          renderCard(top);
+          attachBadge(top, `${bossDef.icon} ${bossDef.name} 이미 강림`);
+          continue;
+        }
+      }
       const badge = document.createElement('div');
       badge.className = 'stack-badge';
       badge.textContent = `🔨 ${CARD_DEFS[recipe.result].name}`;
@@ -1899,11 +2131,20 @@ setInterval(() => {
           }
         }
         state.unlockedRecipes.add(recipe.id);
-        const outCount = recipe.count || 1;
-        for (let i = 0; i < outCount; i++) spawnCard(recipe.result, top.x + 28 * i, top.y + 20);
-        AudioFX.play(520, 0.12, 'sine');
-        floatText(top.x + CARD_W / 2, top.y - 4, `✨ ${CARD_DEFS[recipe.result].name}`, '#fde68a', 13);
-        showToast(`✨ ${CARD_DEFS[recipe.result].name} 완성!`);
+        if (recipe.summonBoss) {
+          const bossDef = CARD_DEFS[recipe.result];
+          const spot = findFreeSpot(top.x + 40, top.y - 240);
+          const boss = spawnCard(recipe.result, spot.x, spot.y);
+          AudioFX.play(90, 0.5, 'sawtooth');
+          if (boss) floatText(boss.x + CARD_W / 2, boss.y + 70, `🌋 ${bossDef.name} 강림!`, '#fca5a5', 18);
+          showToast(`🌋 ${bossDef.icon} ${bossDef.name} 강림!`);
+        } else {
+          const outCount = recipe.count || 1;
+          for (let i = 0; i < outCount; i++) spawnCard(recipe.result, top.x + 28 * i, top.y + 20);
+          AudioFX.play(520, 0.12, 'sine');
+          floatText(top.x + CARD_W / 2, top.y - 4, `✨ ${CARD_DEFS[recipe.result].name}`, '#fde68a', 13);
+          showToast(`✨ ${CARD_DEFS[recipe.result].name} 완성!`);
+        }
         saveGame();
       }
       continue;
@@ -1921,6 +2162,18 @@ setInterval(() => {
         const spot = findFreeSpot(nature.x + 120, nature.y + 6);
         const out = spawnCard(def.harvest, spot.x, spot.y);
         if (out) floatText(out.x + CARD_W / 2, out.y + 30, `+1 ${CARD_DEFS[def.harvest].name}`, '#86efac', 12);
+        if (def.maxUses) {
+          nature.uses = Math.max(0, (Number.isFinite(nature.uses) ? nature.uses : def.maxUses) - 1);
+          if (nature.uses <= 0) {
+            floatText(nature.x + CARD_W / 2, nature.y + 40, '🪓 고갈', '#fca5a5', 14);
+            showToast(`🪓 ${def.name} 고갈 — 자원 카드가 사라졌습니다.`);
+            AudioFX.play(180, 0.16, 'sawtooth');
+            removeCard(nature.id);
+          } else {
+            renderCard(nature);
+            floatText(nature.x + CARD_W / 2, nature.y + 8, `⛏ ${nature.uses}회 남음`, '#fde68a', 11);
+          }
+        }
       }
     }
   }
@@ -1990,6 +2243,7 @@ function boot() {
     centerOnCards();
   }
   updateActButton();
+  updateSpeedButton();
   applyBoardTransform();
   updateHUD();
   saveGame();
